@@ -1477,7 +1477,11 @@
     const inBuild = new Set(b ? Object.values(b.tiers).flat(2).map((n) => String(n).replace(/ \((sword|shield|helm|weapon|armor)\)$/, "")) : []);
     let all = runewordStatus(have);
     if (rwFilter === "build") all = all.filter((g) => inBuild.has(g.name));
-    const ready = all.filter((g) => !g.missing.length).sort((x, y) => (inBuild.has(y.name) - inBuild.has(x.name)) || (y.req || 0) - (x.req || 0));
+    // A runeword is only makeable with a fitting socketed base in the stash.
+    const baseQty = (name) => stashBasesFor(name).reduce((n, e) => n + qtyOf(e), 0);
+    all.forEach((g) => { g.baseQty = baseQty(g.name); if (g.qty) g.qty = Math.min(g.qty, g.baseQty); });
+    const needBase = all.filter((g) => !g.missing.length && !g.baseQty).sort((x, y) => (inBuild.has(y.name) - inBuild.has(x.name)) || (y.req || 0) - (x.req || 0));
+    const ready = all.filter((g) => !g.missing.length && g.baseQty).sort((x, y) => (inBuild.has(y.name) - inBuild.has(x.name)) || (y.req || 0) - (x.req || 0));
     // "Close": you own at least half the runes and are missing at most two.
     const close = all.filter((g) => g.missing.length && g.missing.length <= 2 && g.owned >= Math.ceil(g.runes.length / 2))
       .sort((x, y) => x.missing.length - y.missing.length || (inBuild.has(y.name) - inBuild.has(x.name)) || x.hardest - y.hardest);
@@ -1498,7 +1502,9 @@
       const it = target.items[0];
       const used = {};
       const chips = target.runes.map((r) => { used[r] = (used[r] || 0) + 1; return chip(r, used[r] <= (have[r] || 0)); }).join("");
-      const status = !p.cubed.length && !p.toFind.length ? `<span class="rw-qty">Ready to make</span>`
+      const hasBase = stashBasesFor(target.name).length > 0;
+      const status = !hasBase && !p.toFind.length ? `<span class="badge">Needs a base</span>`
+        : !p.cubed.length && !p.toFind.length ? `<span class="rw-qty">Ready to make</span>`
         : !p.toFind.length ? `<span class="rw-qty">${p.gemsShort.length ? "Ready after cubing — gems short" : "Ready after cubing"}</span>`
         : `<span class="badge">${p.toFind.length} rune${p.toFind.length === 1 ? "" : "s"} to find</span>`;
       return `<div class="card rw-plan" style="margin-top:12px">
@@ -1523,7 +1529,7 @@
       const used = {}; // mark which of the recipe's runes you already hold
       const chips = g.runes.map((r) => { used[r] = (used[r] || 0) + 1; return chip(r, used[r] <= (have[r] || 0)); }).join("");
       return `<div class="rw-card">
-        <div class="rw-head"><span class="n-runeword rw-name">${esc(g.name)}</span>${g.qty ? `<span class="rw-qty" title="How many you can make from your stash runes">×${g.qty} <small>can make</small></span>` : ""}${inBuild.has(g.name) ? `<span class="badge t2">★ ${esc(b.name)}</span>` : ""}<button class="btn small ghost rw-plan-btn" data-plan="${esc(g.name)}">Plan</button></div>
+        <div class="rw-head"><span class="n-runeword rw-name">${esc(g.name)}</span>${g.qty ? `<span class="rw-qty" title="How many you can make from the runes and bases in your stash">×${g.qty} <small>can make</small></span>` : ""}${inBuild.has(g.name) ? `<span class="badge t2">★ ${esc(b.name)}</span>` : ""}<button class="btn small ghost rw-plan-btn" data-plan="${esc(g.name)}">Plan</button></div>
         <div class="rw-runes">${chips}</div>
         <div class="notes">${esc([...g.bases].join(" · ") || "")}${g.req ? ` · lvl ${g.req}` : ""}</div>
         ${(() => { const bs = stashBasesFor(g.name); return bs.length ? `<div class="notes rw-base ok">Base in stash: ${bs.slice(0, 3).map((e) => `${esc(baseLabel(e))}${locOf(e) ? ` (📍 ${esc(locOf(e))})` : ""}`).join(", ")}${bs.length > 3 ? ` +${bs.length - 3} more` : ""}</div>` : `<div class="notes rw-base">No ${g.runes.length}-socket base for it in your stash</div>`; })()}
@@ -1545,8 +1551,14 @@
       ${planCard}
       <div class="card" style="margin-top:12px">
         <h3>Ready to make (${ready.length})</h3>
-        ${ready.length ? ready.map(card).join("") : `<p class="notes">${total ? "Nothing complete yet — see what you're close to below." : "Add runes to see what you can make."}</p>`}
+        <p class="notes" style="margin-top:4px">You have every rune and a fitting socketed base in your stash.</p>
+        ${ready.length ? ready.map(card).join("") : `<p class="notes">${total ? (needBase.length ? "Nothing yet. You have the runes for some, but no base for them (see below)." : "Nothing complete yet — see what you're close to below.") : "Add runes to see what you can make."}</p>`}
       </div>
+      ${needBase.length ? `<div class="card" style="margin-top:12px">
+        <h3>Have the runes, need a base (${needBase.length})</h3>
+        <p class="notes" style="margin-top:4px">Add a base with the right socket count on the Stash tab under Base and these move up to Ready to make.</p>
+        ${needBase.map(card).join("")}
+      </div>` : ""}
       <div class="card" style="margin-top:12px">
         <h3>Almost there (${close.length})</h3>
         <p class="notes" style="margin-top:4px">Missing one or two runes, with at least half the recipe in your stash. Easiest to finish first.</p>
