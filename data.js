@@ -298,6 +298,11 @@ const ITEMS = [
   { name: "Token of Absolution", type: "misc", slot: "misc", stats: "Resets skill and stat points" },
   { name: "Standard of Heroes", type: "misc", slot: "misc", stats: "Uber Diablo (Diablo Clone) drop — trade item" },
   { name: "Worldstone Shard", type: "misc", slot: "misc", stats: "Reign of the Warlock crafting material (e.g. renewing sunder charms)" },
+  { name: "Talic's Anguish", type: "misc", slot: "misc", stats: "Colossal Ancients statue — mostly from Andariel in Hell; cube all five in Harrogath to open the Colossal Summit" },
+  { name: "Korlic's Pain", type: "misc", slot: "misc", stats: "Colossal Ancients statue — mostly from Duriel in Hell; cube all five in Harrogath to open the Colossal Summit" },
+  { name: "Madawc's Ire", type: "misc", slot: "misc", stats: "Colossal Ancients statue — mostly from Mephisto in Hell; cube all five in Harrogath to open the Colossal Summit" },
+  { name: "Bul-Kathos' Nightmare", type: "misc", slot: "misc", stats: "Colossal Ancients statue — mostly from Diablo in Hell; cube all five in Harrogath to open the Colossal Summit" },
+  { name: "Worusk's End", type: "misc", slot: "misc", stats: "Colossal Ancients statue — mostly from Baal in Hell; cube all five in Harrogath to open the Colossal Summit" },
   { name: "Base item (white/grey)", type: "misc", slot: "misc", stats: "Runeword or crafting base — note the base type, sockets, ethereal and defense" },
 
   // ---------- CHARMS ----------

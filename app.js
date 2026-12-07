@@ -510,7 +510,7 @@
   // state.runs: [{ id, n, type, charId, realm, start, end, mf, sid, drops: [{ id, item, free, eth, sock, t }] }]
   // state.runSessions: [{ id, start, end }] — a session groups the runs of one sitting.
   // A run with end === null is the active one (at most one per account); same for sessions.
-  const RUN_TYPES = ["Mephisto", "Andariel", "Countess", "Summoner", "Nihlathak", "Pindleskin", "Eldritch", "Shenk", "Thresh Socket",
+  const RUN_TYPES = ["Mephisto", "Andariel", "Duriel", "Countess", "Summoner", "Nihlathak", "Pindleskin", "Eldritch", "Shenk", "Thresh Socket",
     "Travincal", "Diablo / Chaos Sanctuary", "Baal", "Cows", "Ancient Tunnels", "The Pit", "Lower Kurast", "Arcane Sanctuary",
     "Worldstone Keep", "Uber Tristram", "Other"];
   let runFind = "";        // filter text for the run history
@@ -569,25 +569,32 @@
 
   // Drops: a name drop-down of every unique and set item. Tap to open the full list (A–Z,
   // uniques then sets) or type to narrow it; nicknames work ("shako" → Harlequin Crest).
-  const DROP_OK = (it) => it.type === "unique" || it.type === "set";
-  const DROP_ALL = () => ["unique", "set"].map((t) => ITEMS.filter((it) => it.type === t && !it.custom).sort((a, z) => a.name.localeCompare(z.name)));
-  function dropBoxHTML(runId, placeholder = "Pick a unique or set item…") {
+  // Groups in the drop list, in order. Misc groups are fixed item lists from data.js.
+  const DROP_GROUPS = [
+    ["Uniques", (it) => it.type === "unique"],
+    ["Set items", (it) => it.type === "set"],
+    ["Essences", (it) => /^(Twisted|Charged|Burning|Festering) Essence of /.test(it.name)],
+    ["Keys", (it) => /^Key of (Terror|Hate|Destruction)$/.test(it.name)],
+    ["Statues", (it) => ["Talic's Anguish", "Korlic's Pain", "Madawc's Ire", "Bul-Kathos' Nightmare", "Worusk's End"].includes(it.name)],
+  ];
+  const DROP_OK = (it) => !it.custom && DROP_GROUPS.some(([, f]) => f(it));
+  const DROP_ALL = () => DROP_GROUPS.map(([label, f]) => [label, ITEMS.filter((it) => !it.custom && f(it)).sort((a, z) => (/^(Uniques|Set items)$/.test(label) ? a.name.localeCompare(z.name) : 0))]); // misc groups keep game order
+  function dropBoxHTML(runId, placeholder = "Pick a drop: unique, set, essence, key, statue…") {
     return `<div class="isearch drop-search" data-run="${runId}"><div class="drop-pick"><input type="search" class="isearch-in" placeholder="${esc(placeholder)}" autocomplete="off" enterkeyhint="done" aria-label="Drop name"><button type="button" class="drop-open" aria-label="Show all items">▾</button></div><ul class="isearch-res" hidden></ul></div>`;
   }
   function wireDropBox(box, onAdd) {
     const inp = $(".isearch-in", box), res = $(".isearch-res", box), tog = $(".drop-open", box);
-    const row = (it) => `<li><button type="button" data-name="${esc(it.name)}">${itemIcon(it)}<span><span class="n-${it.type}">${esc(it.name)}</span><small>${esc([TYPE_LABEL[it.type], it.set ? it.set : it.base || SLOT_NAME[it.slot]].filter(Boolean).join(" · "))}</small></span></button></li>`;
+    const row = (it) => `<li><button type="button" data-name="${esc(it.name)}">${itemIcon(it)}<span><span class="n-${it.type}">${esc(it.name)}</span><small>${esc(it.type === "misc" ? DROP_GROUPS.find(([, f]) => f(it))[0].replace(/s$/, "") : [TYPE_LABEL[it.type], it.set ? it.set : it.base || SLOT_NAME[it.slot]].filter(Boolean).join(" · "))}</small></span></button></li>`;
     const close = () => { res.hidden = true; };
     const show = () => {
       const q = inp.value.trim();
       if (!q) {
-        const [u, st] = DROP_ALL();
-        res.innerHTML = `<li class="drop-grp">Uniques (${u.length})</li>${u.map(row).join("")}<li class="drop-grp">Set items (${st.length})</li>${st.map(row).join("")}`;
+        res.innerHTML = DROP_ALL().map(([label, list]) => `<li class="drop-grp">${label} (${list.length})</li>${list.map(row).join("")}`).join("");
       } else {
         const n = sNorm(q);
         const rank = (it) => (sNorm(it.alias) === n ? 0 : sNorm(it.name).startsWith(n) ? 1 : 2);
         const hits = searchItems(q, DROP_OK, 600).map((it, i) => ({ it, i, r: rank(it) })).sort((a, z) => a.r - z.r || a.i - z.i).map((x) => x.it);
-        res.innerHTML = hits.length ? hits.map(row).join("") : `<li class="none">No unique or set item matches "${esc(q)}"</li>`;
+        res.innerHTML = hits.length ? hits.map(row).join("") : `<li class="none">No drop matches "${esc(q)}"</li>`;
       }
       res.hidden = false;
       res.scrollTop = 0;
