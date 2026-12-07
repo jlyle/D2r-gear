@@ -567,38 +567,46 @@
     };
   }
 
-  // Drop search: every item that can drop (not runewords), plus the typed text as a fallback.
-  const DROP_OK = (it) => it.type !== "runeword";
-  function dropBoxHTML(runId, placeholder = "Type a drop: Shako, Ist, eth Thresher…") {
-    return `<div class="isearch drop-search" data-run="${runId}"><input type="search" class="isearch-in" placeholder="🔍 ${esc(placeholder)}" autocomplete="off" enterkeyhint="done"><ul class="isearch-res" hidden></ul></div>`;
+  // Drops: a name drop-down of every unique and set item. Tap to open the full list (A–Z,
+  // uniques then sets) or type to narrow it; nicknames work ("shako" → Harlequin Crest).
+  const DROP_OK = (it) => it.type === "unique" || it.type === "set";
+  const DROP_ALL = () => ["unique", "set"].map((t) => ITEMS.filter((it) => it.type === t && !it.custom).sort((a, z) => a.name.localeCompare(z.name)));
+  function dropBoxHTML(runId, placeholder = "Pick a unique or set item…") {
+    return `<div class="isearch drop-search" data-run="${runId}"><div class="drop-pick"><input type="search" class="isearch-in" placeholder="${esc(placeholder)}" autocomplete="off" enterkeyhint="done" aria-label="Drop name"><button type="button" class="drop-open" aria-label="Show all items">▾</button></div><ul class="isearch-res" hidden></ul></div>`;
   }
   function wireDropBox(box, onAdd) {
-    const inp = $(".isearch-in", box), res = $(".isearch-res", box);
-    const pick = (drop) => { inp.value = ""; res.hidden = true; onAdd(drop); };
+    const inp = $(".isearch-in", box), res = $(".isearch-res", box), tog = $(".drop-open", box);
+    const row = (it) => `<li><button type="button" data-name="${esc(it.name)}">${itemIcon(it)}<span><span class="n-${it.type}">${esc(it.name)}</span><small>${esc([TYPE_LABEL[it.type], it.set ? it.set : it.base || SLOT_NAME[it.slot]].filter(Boolean).join(" · "))}</small></span></button></li>`;
+    const close = () => { res.hidden = true; };
     const show = () => {
       const q = inp.value.trim();
-      res.hidden = !q;
-      if (!q) return;
-      // Nicknames win ("shako" → Harlequin Crest, not the white Shako); a base whose own name
-      // matches beats uniques built on it ("thresher" → Thresher, not Reaper's Toll).
-      const n = sNorm(q);
-      const rank = (it) => (sNorm(it.alias) === n && it.slot !== "base" ? 0 : sNorm(it.name) === n ? 1 : sNorm(it.name).startsWith(n) ? 2 : 3);
-      const hits = searchItems(q, DROP_OK, 40).map((it, i) => ({ it, i, r: rank(it) })).sort((a, z) => a.r - z.r || a.i - z.i).slice(0, 8).map((x) => x.it);
-      res.innerHTML = hits.map((it) => `<li><button type="button" data-name="${esc(it.name)}">${itemIcon(it)}<span><span class="n-${it.type}">${esc(it.name)}</span><small>${esc([SLOT_NAME[it.slot] || (it.slot === "base" ? "Base" : ""), TYPE_LABEL[it.type] || (it.type === "base" ? "Runeword base" : ""), it.cls ? it.cls + " only" : ""].filter(Boolean).join(" · "))}</small></span></button></li>`).join("")
-        + `<li><button type="button" class="free-drop" data-free="1"><span class="item-ico" aria-hidden="true">✎</span><span>Add “${esc(q)}” as typed<small>For anything not in the list</small></span></button></li>`;
-      res.querySelectorAll("button").forEach((b) => (b.onclick = () => pick(b.dataset.free ? { item: q.slice(0, 80), free: true } : { item: b.dataset.name })));
+      if (!q) {
+        const [u, st] = DROP_ALL();
+        res.innerHTML = `<li class="drop-grp">Uniques (${u.length})</li>${u.map(row).join("")}<li class="drop-grp">Set items (${st.length})</li>${st.map(row).join("")}`;
+      } else {
+        const n = sNorm(q);
+        const rank = (it) => (sNorm(it.alias) === n ? 0 : sNorm(it.name).startsWith(n) ? 1 : 2);
+        const hits = searchItems(q, DROP_OK, 600).map((it, i) => ({ it, i, r: rank(it) })).sort((a, z) => a.r - z.r || a.i - z.i).map((x) => x.it);
+        res.innerHTML = hits.length ? hits.map(row).join("") : `<li class="none">No unique or set item matches "${esc(q)}"</li>`;
+      }
+      res.hidden = false;
+      res.scrollTop = 0;
+      res.querySelectorAll("button").forEach((b) => (b.onclick = () => { inp.value = ""; close(); onAdd({ item: b.dataset.name }); }));
     };
+    inp.onfocus = show;
     inp.oninput = show;
+    tog.onclick = () => { if (res.hidden) { show(); } else close(); };
     inp.onkeydown = (e) => {
-      if (e.key === "Enter") { e.preventDefault(); if (inp.value.trim()) { show(); $("button", res)?.click(); } }
-      if (e.key === "Escape") { inp.value = ""; res.hidden = true; }
+      if (e.key === "Enter") { e.preventDefault(); if (inp.value.trim()) $("button", res)?.click(); }
+      if (e.key === "Escape") { inp.value = ""; close(); inp.blur(); }
     };
   }
+  // Tapping outside an open drop list closes it (one listener for every box).
+  document.addEventListener("pointerdown", (e) => {
+    document.querySelectorAll(".drop-search").forEach((b) => { if (!b.contains(e.target)) $(".isearch-res", b).hidden = true; });
+  });
   function addDrop(run, drop) {
-    const it = !drop.free && byName.get(drop.item);
     const d = { id: uid(), item: drop.item, t: Date.now() };
-    if (drop.free) d.free = true;
-    if (it && it.slot === "base") { d.eth = false; d.sock = 0; }
     run.drops.push(d);
     flashId = d.id;
     save(); render();
@@ -723,7 +731,7 @@
       <div class="card" style="margin-top:12px">
         <h3>Run history</h3>
         ${mine.some((r) => r.end) ? `<label class="field stash-find"><span>Find runs by drop or run type</span>
-          <input type="search" id="runFind" placeholder="Shako, Ber, eth, Mephisto…" value="${esc(runFind)}" autocomplete="off"></label>` : ""}
+          <input type="search" id="runFind" placeholder="Shako, Griffon's, Tal Rasha, Mephisto…" value="${esc(runFind)}" autocomplete="off"></label>` : ""}
         ${sessionHTML || `<p class="notes">${q.length ? "No runs match." : `No finished runs yet for ${esc(c.name)}.`}</p>`}
         ${!q.length && sids.length > runSessionsShown ? `<button class="btn ghost small" id="runMore">Show older sessions (${sids.length - runSessionsShown} more)</button>` : ""}
       </div>`;
