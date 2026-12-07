@@ -1769,7 +1769,9 @@
         ${state.stash.length ? `<label class="field stash-find"><span>Find in your stash (${stashCount()} item${stashCount() === 1 ? "" : "s"})</span>
           <input type="search" id="stashFind" placeholder="Name, rune, base or stat…" value="${esc(stashFind)}" autocomplete="off"></label>
           <p class="notes" id="stashNone" hidden>Nothing in your stash matches.</p>` : ""}
-        ${sections || `<p class="notes">Stash is empty. Add the items you're holding onto.</p>`}</div>`;
+        ${sections || `<p class="notes">Stash is empty. Add the items you're holding onto.</p>`}
+        ${state.stash.length ? `<div class="run-clear"><span class="notes">Empties the ${esc(REALM_LABEL[realmOf(c)])} shared stash only. Other modes' stashes, worn gear and custom item definitions stay.</span>
+          <button class="btn ghost small danger" id="stashClear">Clear stash…</button></div>` : ""}</div>`;
     const applyFind = () => {
       const q = stashFind.trim().toLowerCase().split(/\s+/).filter(Boolean);
       let shown = 0;
@@ -1785,6 +1787,12 @@
     };
     const findBox = $("#stashFind", body);
     if (findBox) { findBox.oninput = () => { stashFind = findBox.value; applyFind(); }; applyFind(); }
+    const clr = $("#stashClear", body);
+    if (clr) clr.onclick = () => {
+      const n = stashCount();
+      if (!confirm(`Clear the ${REALM_LABEL[realmOf(c)]} shared stash? That removes ${n} item${n === 1 ? "" : "s"} for every ${realmOf(c)} character. This can't be undone (a backup export keeps a copy).`)) return;
+      state.stash = []; stashFind = ""; save(); render();
+    };
     const sockOpts = () => {
       const b = ITEM_BASES[$("#addStash").value];
       $("#baseOpts").hidden = stashType !== "base";
