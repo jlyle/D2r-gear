@@ -454,3 +454,6 @@ input.qn:focus { outline: none; border-color: var(--accent); background: rgba(12
 .drop-open { min-width: 44px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; color: var(--accent); font-size: 18px; cursor: pointer; }
 .drop-search .isearch-res { max-height: 55vh; }
 .drop-grp { font: 600 12px Inter, sans-serif; color: var(--accent); text-transform: uppercase; letter-spacing: .05em; padding: 8px 6px 4px; position: sticky; top: -4px; background: var(--panel); }
+.run-clear { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.run-clear .field > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.btn.danger { color: var(--bad); border-color: var(--bad); }

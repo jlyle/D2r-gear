@@ -734,6 +734,9 @@
           <input type="search" id="runFind" placeholder="Shako, Griffon's, Tal Rasha, Mephisto…" value="${esc(runFind)}" autocomplete="off"></label>` : ""}
         ${sessionHTML || `<p class="notes">${q.length ? "No runs match." : `No finished runs yet for ${esc(c.name)}.`}</p>`}
         ${!q.length && sids.length > runSessionsShown ? `<button class="btn ghost small" id="runMore">Show older sessions (${sids.length - runSessionsShown} more)</button>` : ""}
+        ${mine.some((r) => r.end) ? `<div class="run-clear"><span class="notes">Start over: removes finished runs and their drops, and run numbers restart at #1.</span>
+          <label class="field"><span>Clear runs</span><select id="runClearType"><option value="*">All run types</option>${[...new Set(mine.filter((r) => r.end).map((r) => r.type))].map((k) => `<option ${k === p.type ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></label>
+          <button class="btn ghost small danger" id="runClear">Clear runs…</button></div>` : ""}
       </div>`;
 
     // Live clock.
@@ -757,6 +760,18 @@
     $("#runStatsType").onchange = (e) => { runStatsType = e.target.value; render(); };
     const rf = $("#runFind"); if (rf) rf.oninput = () => { runFind = rf.value; const pos = rf.selectionStart; render(); const n = $("#runFind"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
     const more = $("#runMore"); if (more) more.onclick = () => { runSessionsShown += 10; render(); };
+    const clr = $("#runClear"); if (clr) clr.onclick = () => {
+      const t = $("#runClearType").value;
+      const gone = mine.filter((r) => r.end && (t === "*" || r.type === t));
+      if (!gone.length) return;
+      const drops = gone.reduce((n, r) => n + r.drops.length, 0);
+      const what = t === "*" ? "ALL finished runs" : `all ${t} runs`;
+      if (!confirm(`Clear ${what} for ${c.name}? That's ${gone.length} run${gone.length === 1 ? "" : "s"} and ${drops} drop${drops === 1 ? "" : "s"}. This can't be undone (a backup export keeps a copy).`)) return;
+      const ids = new Set(gone.map((r) => r.id));
+      state.runs = state.runs.filter((r) => !ids.has(r.id));
+      state.runSessions = state.runSessions.filter((x) => !x.end || state.runs.some((r) => r.sid === x.id));
+      runFind = ""; save(); render();
+    };
 
     body.querySelectorAll(".drop-search").forEach((box) => {
       const r = state.runs.find((x) => x.id === box.dataset.run);
