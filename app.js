@@ -1742,6 +1742,7 @@
   const RUNE_ORDER = ["El", "Eld", "Tir", "Nef", "Eth", "Ith", "Tal", "Ral", "Ort", "Thul", "Amn", "Sol", "Shael", "Dol", "Hel", "Io", "Lum", "Ko", "Fal", "Lem", "Pul", "Um", "Mal", "Ist", "Gul", "Vex", "Ohm", "Lo", "Sur", "Ber", "Jah", "Cham", "Zod"];
   const runeRank = (r) => RUNE_ORDER.indexOf(r);
   let rwFilter = "all";
+  let craftType = "Caster"; // crafting type shown on the Gems & Cube tab
   let rwRune = null;     // rune tapped on the Runewords tab: show every runeword that uses it
   let rwCubeRune = null; // rune picked in "Cube a rune" (null = Ist)
   function stashRunes() {
@@ -2043,6 +2044,29 @@
     const status = !short && !made ? `<span class="rw-qty">In your stash</span>`
       : !short ? `<span class="rw-qty">${gemShort.length ? "Can cube — gems short" : "Can cube it"}</span>`
       : `<span class="badge">${short} short</span>`;
+    // Crafting: what each recipe takes and makes, with what the stash already holds.
+    const jewels = state.stash.filter((e) => byName.get(e.item)?.slot === "jewel").reduce((n, e) => n + qtyOf(e), 0);
+    const craftCard = () => {
+      const t = CRAFT_TYPES.find((x) => x.name === craftType) || CRAFT_TYPES[0];
+      const gemHave = gems[t.gem] || 0;
+      const rows = t.recipes.map((r) => {
+        const ready = (runes[r.rune] || 0) > 0 && gemHave > 0 && jewels > 0;
+        return `<div class="craft-row">
+          <div class="craft-head"><b>${esc(t.name)} ${esc(r.slot.toLowerCase())}</b>${ready ? `<span class="rw-qty">Have the rune, gem and jewel</span>` : ""}</div>
+          <div class="craft-base">Magic ${esc(r.base)}</div>
+          <div class="cube-recipe">+ <span class="rune-chip ${(runes[r.rune] || 0) ? "have" : "need"}">${esc(r.rune)}</span> + ${gemChip(t.gem, gemHave ? "have" : "need")} + <span class="rune-chip ${jewels ? "have" : "need"}">any Jewel</span></div>
+          <div class="notes craft-mods">${esc(r.mods)}</div>
+        </div>`;
+      }).join("");
+      return `<div class="card craft-card" style="margin-top:12px">
+        <h3>Crafting recipes</h3>
+        <p class="notes" style="margin-top:4px">Cube a <b>magic</b> (blue) base of the listed type with the rune, the perfect gem and any jewel. Normal, exceptional or elite bases all work. The result keeps its base and gets these fixed mods plus 1-4 random ones.</p>
+        <div class="seg craft-tabs" role="group" aria-label="Crafting type">${CRAFT_TYPES.map((x) => `<button class="btn small ${x.name === t.name ? "" : "ghost"}" data-craft="${esc(x.name)}">${esc(x.name)}</button>`).join("")}</div>
+        <p class="notes"><b>${esc(t.name)}</b> · ${gemChip(t.gem, gemHave ? "have" : "need")} · ${esc(t.use)}. In your stash: ${gemHave} ${esc(t.gem)}, ${jewels} jewel${jewels === 1 ? "" : "s"}.</p>
+        ${rows}
+        <p class="notes" style="margin-top:10px">Item level of the result = half your character level + half the base's item level (each rounded down). A higher result level unlocks better random mods, so craft with a high-level character and a base from late Hell.</p>
+      </div>`;
+    };
     const checker = `<div class="card rune-check" style="margin-top:12px">
         <h3>Rune upgrade checker</h3>
         <div class="rc-pick">
@@ -2077,10 +2101,12 @@
         <p class="notes" style="margin-top:4px">3 gems of the same kind and grade make one of the next grade.</p>
         ${gemUps.length ? gemUps.map((g) => `<div class="cube-row"><div class="cube-recipe">3 × ${gemChip(g.from, "have")} <span class="arrow">→</span> ${gemChip(g.to, "out")}</div><div class="cube-meta"><span class="rw-qty">×${g.times} <small>can do</small></span></div></div>`).join("") : `<p class="notes">Nothing to combine — you need 3 of the same gem.</p>`}
       </div>
+      ${craftCard()}
       <details class="card cube-ref" style="margin-top:12px">
         <summary>All rune recipes</summary>
         ${RUNE_ORDER.slice(0, -1).map((_, i) => { const r = runeRecipe(i); return `<div class="cube-ref-row">${r.qty} ${esc(r.from)}${r.gem ? ` + ${esc(r.gem)}` : ""} → <b>${esc(r.to)}</b></div>`; }).join("")}
       </details>`;
+    body.querySelectorAll("[data-craft]").forEach((b) => (b.onclick = () => { craftType = b.dataset.craft; render(); }));
     const rcSet = () => { c.runeTarget = body.querySelector("#rcRune").value; c.runeTargetQty = Number(body.querySelector("#rcQty").value) || 1; save(); render(); };
     body.querySelector("#rcRune").onchange = rcSet;
     body.querySelector("#rcQty").onchange = rcSet;

@@ -522,3 +522,9 @@ button.rw-name-btn { background: none; border: 0; padding: 0; font: inherit; cur
 .rw-info .rw-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .rw-info .tip-stats { margin: 4px 0 8px; padding-left: 18px; }
 .rw-info h2 { margin-bottom: 6px; }
+.craft-tabs { margin: 8px 0; flex-wrap: wrap; }
+.craft-row { border-top: 1px solid var(--line); padding: 10px 0; }
+.craft-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+.craft-row .cube-recipe { flex-wrap: wrap; row-gap: 6px; }
+.craft-mods { margin-top: 4px; }
+.craft-base { font-size: 14px; margin-bottom: 6px; }

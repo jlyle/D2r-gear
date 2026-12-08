@@ -376,6 +376,57 @@ const ATTACK_ANIM = {
   Sorceress:   { hth: [16, 1], "1hs": [20, 2], "2hs": [24, 2], "1ht": [19, 2], "2ht": [23, 2], stf: [18, 2], bow: [17, 0], xbw: [20, 0] },
 };
 
+// Horadric Cube crafting: a MAGIC base of the listed type + the rune + the perfect gem + any jewel.
+// Bases are listed normal / exceptional / elite (any of the three works). Mods are the fixed ones;
+// the crafted item also rolls 1-4 random affixes. Sources: diablobytes.com crafting guide (D2R),
+// purediablo.com crafting recipes (bases, weapons).
+const CRAFT_TYPES = [
+  { name: "Blood", gem: "Perfect Ruby", use: "Life leech and life: melee characters", recipes: [
+    { slot: "Weapon", base: "Any axe", rune: "Ort", mods: "1-4% Life Leech, +10-20 Life, +35-60% Enhanced Damage" },
+    { slot: "Helm", base: "Helm / Casque / Armet", rune: "Ral", mods: "1-3% Life Leech, +10-20 Life, 5-10% Deadly Strike" },
+    { slot: "Body armor", base: "Plate Mail / Templar Coat / Hellforge Plate", rune: "Thul", mods: "1-3% Life Leech, +10-20 Life, +1-3 Life per Demon Kill" },
+    { slot: "Gloves", base: "Heavy Gloves / Sharkskin Gloves / Vampirebone Gloves", rune: "Nef", mods: "1-3% Life Leech, +10-20 Life, 5-10% Crushing Blow" },
+    { slot: "Belt", base: "Belt / Mesh Belt / Mithril Coil", rune: "Tal", mods: "1-3% Life Leech, +10-20 Life, 5-10% Open Wounds" },
+    { slot: "Boots", base: "Light Plated Boots / Battle Boots / Mirrored Boots", rune: "Eth", mods: "1-3% Life Leech, +10-20 Life, Replenish Life +5-10" },
+    { slot: "Shield", base: "Spiked Shield / Barbed Shield / Blade Barrier", rune: "Ith", mods: "1-3% Life Leech, +10-20 Life, Attacker Takes Damage 4-7" },
+    { slot: "Amulet", base: "Any amulet", rune: "Amn", mods: "1-4% Life Leech, +10-20 Life, 5-10% Faster Run/Walk" },
+    { slot: "Ring", base: "Any ring", rune: "Sol", mods: "1-3% Life Leech, +10-20 Life, +1-5 Strength" },
+  ] },
+  { name: "Caster", gem: "Perfect Amethyst", use: "Mana and faster cast: casters (the amulet is a top caster craft)", recipes: [
+    { slot: "Weapon", base: "Any rod: scepter, staff or wand", rune: "Tir", mods: "Regenerate Mana 4-10%, +10-20 Mana, 1-5% Mana Leech" },
+    { slot: "Helm", base: "Mask / Death Mask / Demonhead", rune: "Nef", mods: "Regenerate Mana 4-10%, +10-20 Mana, 1-4% Mana Leech" },
+    { slot: "Body armor", base: "Light Plate / Mage Plate / Archon Plate", rune: "Tal", mods: "Regenerate Mana 4-10%, +10-20 Mana, +1-3 Mana per Kill" },
+    { slot: "Gloves", base: "Leather Gloves / Demonhide Gloves / Bramble Mitts", rune: "Ort", mods: "Regenerate Mana 4-10%, +10-20 Mana, +1-3 Mana per Kill" },
+    { slot: "Belt", base: "Light Belt / Sharkskin Belt / Vampirefang Belt", rune: "Ith", mods: "Regenerate Mana 4-10%, +10-20 Mana, 5-10% Faster Cast Rate" },
+    { slot: "Boots", base: "Leather Boots / Demonhide Boots / Wyrmhide Boots", rune: "Thul", mods: "Regenerate Mana 4-10%, +10-20 Mana, 2-5% Increased Max Mana" },
+    { slot: "Shield", base: "Small Shield / Round Shield / Luna", rune: "Eth", mods: "Regenerate Mana 4-10%, +10-20 Mana, 5-10% Increased Block Chance" },
+    { slot: "Amulet", base: "Any amulet", rune: "Ral", mods: "Regenerate Mana 4-10%, +10-20 Mana, 5-10% Faster Cast Rate" },
+    { slot: "Ring", base: "Any ring", rune: "Amn", mods: "Regenerate Mana 4-10%, +10-20 Mana, +1-5 Energy" },
+  ] },
+  { name: "Hit Power", gem: "Perfect Sapphire", use: "Frost Nova when struck and thorns: the gloves add Knockback", recipes: [
+    { slot: "Weapon", base: "Any blunt weapon: mace, club, hammer, scepter, staff or wand", rune: "Tir", mods: "5% chance to cast Lvl 4 Frost Nova when struck, Attacker Takes Damage 3-7, +35-60% Enhanced Damage" },
+    { slot: "Helm", base: "Full Helm / Basinet / Giant Conch", rune: "Ith", mods: "5% chance to cast Lvl 4 Frost Nova when struck, Attacker Takes Damage 3-7, +25-50 Defense vs. Missile" },
+    { slot: "Body armor", base: "Field Plate / Sharktooth Armor / Kraken Shell", rune: "Nef", mods: "5% chance to cast Lvl 4 Frost Nova when struck, Attacker Takes Damage 3-10, 10-20% Faster Hit Recovery" },
+    { slot: "Gloves", base: "Chain Gloves / Heavy Bracers / Vambraces", rune: "Ort", mods: "5% chance to cast Lvl 4 Frost Nova when struck, Attacker Takes Damage 3-7, Knockback" },
+    { slot: "Belt", base: "Heavy Belt / Battle Belt / Troll Belt", rune: "Tal", mods: "5% chance to cast Lvl 4 Frost Nova when struck, Attacker Takes Damage 3-7, 5-10% Damage Taken Goes to Mana" },
+    { slot: "Boots", base: "Chain Boots / Mesh Boots / Boneweave Boots", rune: "Ral", mods: "5% chance to cast Lvl 4 Frost Nova when struck, Attacker Takes Damage 3-7, +25-60 Defense vs. Melee" },
+    { slot: "Shield", base: "Gothic Shield / Ancient Shield / Ward", rune: "Eth", mods: "5% chance to cast Lvl 4 Frost Nova when struck, Attacker Takes Damage 3-10, 5-10% Increased Block Chance" },
+    { slot: "Amulet", base: "Any amulet", rune: "Thul", mods: "5% chance to cast Lvl 4 Frost Nova when struck, Attacker Takes Damage 3-10, 5-15% Hit Causes Monster to Flee" },
+    { slot: "Ring", base: "Any ring", rune: "Amn", mods: "5% chance to cast Lvl 4 Frost Nova when struck, Attacker Takes Damage 3-6, +1-5 Dexterity" },
+  ] },
+  { name: "Safety", gem: "Perfect Emerald", use: "Damage reduction, resistances and defense", recipes: [
+    { slot: "Weapon", base: "Any spear", rune: "Sol", mods: "Damage Reduced 1-4, Magic Damage Reduced 1-2, +5-10% Enhanced Defense" },
+    { slot: "Helm", base: "Crown / Grand Crown / Corona", rune: "Ith", mods: "Damage Reduced 1-4, Magic Damage Reduced 1-2, Lightning Resist +5-10%, +10-30% Enhanced Defense" },
+    { slot: "Body armor", base: "Breast Plate / Cuirass / Great Hauberk", rune: "Eth", mods: "Damage Reduced 1-4, Magic Damage Reduced 1-2, Half Freeze Duration, +10-30% Enhanced Defense" },
+    { slot: "Gloves", base: "Gauntlets / War Gauntlets / Ogre Gauntlets", rune: "Ral", mods: "Damage Reduced 1-4, Magic Damage Reduced 1-2, Cold Resist +5-10%, +10-30% Enhanced Defense" },
+    { slot: "Belt", base: "Sash / Demonhide Sash / Spiderweb Sash", rune: "Tal", mods: "Damage Reduced 1-4, Magic Damage Reduced 1-2, Poison Resist +5-10%, +10-30% Enhanced Defense" },
+    { slot: "Boots", base: "Greaves / War Boots / Myrmidon Greaves", rune: "Ort", mods: "Damage Reduced 1-4, Magic Damage Reduced 1-2, Fire Resist +5-10%, +10-30% Enhanced Defense" },
+    { slot: "Shield", base: "Kite Shield / Dragon Shield / Monarch", rune: "Nef", mods: "Damage Reduced 1-4, Magic Damage Reduced 1-2, Magic Resist +5-10%, +10-30% Enhanced Defense" },
+    { slot: "Amulet", base: "Any amulet", rune: "Thul", mods: "Damage Reduced 1-4, Magic Damage Reduced 1-2, 1-10% Increased Block Chance" },
+    { slot: "Ring", base: "Any ring", rune: "Amn", mods: "Damage Reduced 1-4, Magic Damage Reduced 1-2, +1-5 Vitality" },
+  ] },
+];
+
 // Slot layout. listSlot = which item list a slot draws from.
 const GEAR_SLOTS = [
   { key: "helm", label: "Helm", list: "helm" },
