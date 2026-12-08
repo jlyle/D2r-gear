@@ -165,7 +165,7 @@
     const snapshot = JSON.parse(JSON.stringify(state));
     saveChain = saveChain.then(async () => { await sealInto(acct, key, snapshot); writeAccounts(); }).catch(() => {});
   }
-  function lock() { clearInterval(runClock); unregisterCustom(); session = null; state = null; pickedAcct = null; tab = "gear"; render(); }
+  function lock() { clearInterval(runClock); syncWakeLock(false); unregisterCustom(); session = null; state = null; pickedAcct = null; tab = "gear"; render(); }
 
   // ---------- old photo cleanup ----------
   // Photos used to be stored with items; they no longer are. Remove any left in
@@ -612,6 +612,33 @@
   document.addEventListener("pointerdown", (e) => {
     document.querySelectorAll(".drop-search").forEach((b) => { if (!b.contains(e.target)) $(".isearch-res", b).hidden = true; });
   });
+  // Send a logged drop to the shared stash of the mode the run was in. The drop remembers the
+  // stash entry so it shows as sent; removing it from the stash later just clears the mark.
+  function stashOf(realm) { return realm && state.stashes[realm] ? state.stashes[realm] : state.stash; }
+  function dropStashed(d, run) { return !!d.stashed && stashOf(run.realm).some((e) => e.id === d.stashed); }
+  function sendDropToStash(run, d) {
+    if (dropStashed(d, run) || !byName.get(d.item)) return false;
+    const target = stashOf(run.realm);
+    if (target === state.stash) d.stashed = addToStash(d.item);
+    else if (stackable(d.item) && target.find((e) => e.item === d.item && !(e.note || "") && !(e.loc || "").trim())) {
+      const same = target.find((e) => e.item === d.item && !(e.note || "") && !(e.loc || "").trim());
+      same.qty = qtyOf(same) + 1; same.added = Date.now(); d.stashed = same.id;
+    } else { const id = uid(); target.push({ id, added: Date.now(), item: d.item, note: "" }); d.stashed = id; }
+    return true;
+  }
+  // Keep the screen on while a run is going (Screen Wake Lock; silently skipped where unsupported).
+  let wakeLock = null;
+  async function syncWakeLock(want) {
+    try {
+      if (want && !wakeLock && document.visibilityState === "visible" && navigator.wakeLock) {
+        wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener("release", () => { wakeLock = null; });
+      } else if (!want && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+    } catch (err) { wakeLock = null; }
+  }
+  const wantAwake = () => !!(state && state.runs && state.runs.some((r) => !r.end) && (state.runPrefs?.awake ?? true));
+  document.addEventListener("visibilitychange", () => syncWakeLock(wantAwake()));
+
   function addDrop(run, drop) {
     const d = { id: uid(), item: drop.item, t: Date.now() };
     run.drops.push(d);
@@ -620,6 +647,7 @@
   }
   function dropChipsHTML(run, editable) {
     if (!run.drops.length) return `<p class="notes drop-none">No drops logged.</p>`;
+    const unsent = run.drops.filter((d) => byName.get(d.item) && !dropStashed(d, run)).length;
     return `<ul class="drops">${run.drops.map((d) => {
       const { it, text } = dropLabel(d);
       const base = it && it.slot === "base" ? ITEM_BASES[d.item] : null;
@@ -629,12 +657,19 @@
         ${editable && base ? `<span class="drop-base"><label class="check"><input type="checkbox" class="d-eth" ${d.eth ? "checked" : ""}> Eth</label>
           <select class="d-sock" aria-label="Sockets">${Array.from({ length: base.sock + 1 }, (_, i) => `<option value="${i}" ${i === (d.sock || 0) ? "selected" : ""}>${i ? i + " os" : "No sockets"}</option>`).join("")}</select></span>` : ""}
         </span>
-        ${editable ? `<button class="btn ghost small d-rm" aria-label="Remove drop">✕</button>` : ""}
+        <span class="drop-acts">${it ? (dropStashed(d, run) ? `<span class="d-in" title="Sent to the shared stash">✓ Stash</span>` : `<button class="btn ghost small d-send" title="Add to the shared stash">→ Stash</button>`) : ""}
+        ${editable ? `<button class="btn ghost small d-rm" aria-label="Remove drop">✕</button>` : ""}</span>
       </li>`;
-    }).join("")}</ul>`;
+    }).join("")}</ul>${unsent > 1 ? `<button class="btn ghost small d-send-all" data-run="${run.id}">→ Send all ${unsent} to stash</button>` : ""}`;
   }
   function wireDrops(root) {
     const find = (el) => { const li = el.closest(".drop"); const r = state.runs.find((x) => x.id === li.dataset.run); return { r, d: r && r.drops.find((x) => x.id === li.dataset.drop) }; };
+    root.querySelectorAll(".d-send").forEach((b) => (b.onclick = () => { const { r, d } = find(b); if (d && sendDropToStash(r, d)) { save(); render(); } }));
+    root.querySelectorAll(".d-send-all").forEach((b) => (b.onclick = () => {
+      const r = state.runs.find((x) => x.id === b.dataset.run); if (!r) return;
+      let n = 0; r.drops.forEach((d) => { if (sendDropToStash(r, d)) n++; });
+      if (n) { save(); render(); }
+    }));
     root.querySelectorAll(".d-rm").forEach((b) => (b.onclick = () => { const { r, d } = find(b); if (!d) return; r.drops = r.drops.filter((x) => x !== d); save(); render(); }));
     root.querySelectorAll(".d-eth").forEach((b) => (b.onchange = () => { const { d } = find(b); if (d) { d.eth = b.checked; save(); } }));
     root.querySelectorAll(".d-sock").forEach((b) => (b.onchange = () => { const { d } = find(b); if (d) { d.sock = Number(b.value) || 0; save(); } }));
@@ -700,11 +735,7 @@
             <div class="run-clock" id="runClock">${fmtDur(Date.now() - run.start)}</div>
           </div>
           ${runChar && runChar.id !== c.id ? `<p class="notes">This run belongs to ${esc(runChar.name)}. Switch characters to see its history.</p>` : ""}
-          <div class="row-btns run-btns">
-            <button class="btn" id="runNext">End &amp; start #${run.n + 1}</button>
-            <button class="btn ghost" id="runEnd">End run</button>
-            <button class="btn ghost" id="runCancel" title="Discard this run">Discard</button>
-          </div>
+          <div class="row-btns run-btns"><button class="btn ghost small" id="runCancel" title="Discard this run">Discard run</button></div>
           <h3 class="grp">Drops this run</h3>
           ${dropBoxHTML(run.id)}
           ${dropChipsHTML(run, true)}
@@ -715,7 +746,7 @@
             <label class="field"><span>Magic Find % (${esc(c.name)})</span><input type="number" id="runMf" min="0" max="9999" inputmode="numeric" value="${Number(p.mf[c.id]) || ""}" placeholder="e.g. 450"></label>
           </div>
           <p class="notes">Next is ${esc(p.type)} run #${nextRunNo(p.type, c.id)} for ${esc(c.name)}.</p>
-          <button class="btn run-go" id="runStart">▶ Start run</button>
+          <label class="check run-awake"><input type="checkbox" id="runAwake" ${(p.awake ?? true) ? "checked" : ""}> Keep the screen on during runs</label>
         `}
         ${sess ? `<div class="sess-bar"><span>Session since ${fmtClock(sess.start)} · ${ss.runs} run${ss.runs === 1 ? "" : "s"}${ss.done ? ` · avg ${fmtDur(ss.avg)}` : ""} · ${ss.drops} drop${ss.drops === 1 ? "" : "s"}</span>
           <button class="btn ghost small" id="sessEnd">End session</button></div>` : ""}
@@ -744,12 +775,17 @@
         ${mine.some((r) => r.end) ? `<div class="run-clear"><span class="notes">Start over: removes finished runs and their drops, and run numbers restart at #1.</span>
           <label class="field"><span>Clear runs</span><select id="runClearType"><option value="*">All run types</option>${[...new Set(mine.filter((r) => r.end).map((r) => r.type))].map((k) => `<option ${k === p.type ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></label>
           <button class="btn ghost small danger" id="runClear">Clear runs…</button></div>` : ""}
-      </div>`;
+      </div>
+      <div class="run-bar">${run
+        ? `<button class="btn ghost run-bar-end" id="runEnd">■ End</button><button class="btn run-bar-next" id="runNext">Next run #${run.n + 1} ▶</button>`
+        : `<button class="btn run-bar-next" id="runStart">▶ Start ${esc(p.type)} #${nextRunNo(p.type, c.id)}</button>`}</div>`;
 
     // Live clock.
     clearInterval(runClock);
     if (run) runClock = setInterval(() => { const el = $("#runClock"); if (!el || !activeRun()) { clearInterval(runClock); return; } el.textContent = fmtDur(Date.now() - activeRun().start); }, 1000);
 
+    syncWakeLock(wantAwake());
+    const aw = $("#runAwake"); if (aw) aw.onchange = () => { p.awake = aw.checked; save(); };
     const rt = $("#runType"); if (rt) rt.onchange = () => { p.type = rt.value; runStatsType = null; save(); render(); };
     const mf = $("#runMf"); if (mf) mf.onchange = () => { p.mf[c.id] = Math.max(0, Math.min(9999, Number(mf.value) || 0)); save(); };
     const go = $("#runStart"); if (go) go.onclick = () => { if (mf) p.mf[c.id] = Math.max(0, Math.min(9999, Number(mf.value) || 0)); startRun(c); save(); render(); };
@@ -902,7 +938,9 @@
       const btn = $("button", uf); btn.disabled = true; btn.textContent = "Unlocking…";
       try {
         const { key, data } = await openAcct(picked, $("#unlockPw").value);
-        session = { acct: picked, key }; state = normalize(data); registerCustom(); purgePhotos(); render();
+        session = { acct: picked, key }; state = normalize(data); registerCustom(); purgePhotos();
+        if (state.runs.some((r) => !r.end)) tab = "runs"; // a run is in progress: open straight to it
+        render();
       } catch (err) {
         btn.disabled = false; btn.textContent = "Unlock";
         $("#unlockErr").textContent = "Wrong password.";

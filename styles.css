@@ -457,3 +457,13 @@ input.qn:focus { outline: none; border-color: var(--accent); background: rgba(12
 .run-clear { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .run-clear .field > span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .btn.danger { color: var(--bad); border-color: var(--bad); }
+.drop-acts { display: flex; gap: 6px; align-items: center; }
+.d-in { font-size: 12px; color: var(--good); white-space: nowrap; }
+.d-send { white-space: nowrap; }
+.d-send-all { margin-top: 6px; }
+.run-awake { margin-top: 8px; font-size: 14px; }
+/* One-thumb run controls pinned to the bottom of the screen */
+.run-bar { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 8px; margin: 12px -4px 0; padding: 10px 4px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 75%, transparent); }
+.run-bar .btn { min-height: 60px; font-size: 18px; }
+.run-bar-next { flex: 1; }
+.run-bar-end { flex: 0 0 30%; }
