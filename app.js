@@ -769,7 +769,8 @@
     return {
       perDrop: drops ? sorted.length / drops : 0,
       since: sorted.length - 1 - lastIdx, anyDrop: lastIdx >= 0,
-      perHour: hours > 0 ? drops / hours : 0,
+      // Per-hour rates mean nothing from a few seconds of play: wait for 10 minutes of run time.
+      perHour: hours >= 1 / 6 ? drops / hours : 0, hours,
     };
   }
   function itemLog(list) {
@@ -947,7 +948,7 @@
           <div><span class="notes">Avg MF</span><b>${st.mf ? st.mf + "%" : "—"}</b></div>
           <div><span class="notes">Runs per drop</span><b>${lk.perDrop ? lk.perDrop.toFixed(1) : "—"}</b></div>
           <div><span class="notes">Since last drop</span><b>${st.runs ? `${lk.since} run${lk.since === 1 ? "" : "s"}` : "—"}</b></div>
-          <div><span class="notes">Drops / hour</span><b>${lk.perHour ? lk.perHour.toFixed(1) : "—"}</b></div>
+          <div><span class="notes">Drops / hour</span><b>${lk.hours >= 1 / 6 ? lk.perHour.toFixed(1) : "—"}</b>${lk.hours > 0 && lk.hours < 1 / 6 ? `<small class="notes">after 10 min of runs</small>` : ""}</div>
         </div>
         ${byType.length > 1 ? `<details class="run-more"><summary>Best run types for drops</summary>
           <table class="run-table"><thead><tr><th>Run</th><th>Runs</th><th>Drops</th><th>Per drop</th><th>Per hour</th></tr></thead><tbody>
