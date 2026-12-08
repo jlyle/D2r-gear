@@ -549,7 +549,38 @@
     const mf = mfFor(c);
     state.runs.push({ id: uid(), n: nextRunNo(p.type, c.id), type: p.type, charId: c.id, realm: realmOf(c), start: Date.now(), end: null, mf, sid: s.id, drops: [] });
   }
-  function endRun() { const r = activeRun(); if (r) r.end = Date.now(); }
+  // Pauses (town trips, phone calls) don't count toward a run's time: r.pauses = [{ s, e }].
+  const pausedMs = (r, now = Date.now()) => (r.pauses || []).reduce((n, x) => n + Math.max(0, Math.min(x.e || r.end || now, r.end || now) - x.s), 0);
+  const runDur = (r, now = Date.now()) => Math.max(0, (r.end || now) - r.start - pausedMs(r, now));
+  const isPaused = (r) => !!(r && !r.end && r.pauses && r.pauses.length && !r.pauses[r.pauses.length - 1].e);
+  function finishRun(r, t = Date.now()) {
+    r.end = Math.max(r.start, t);
+    if (r.pauses) { r.pauses = r.pauses.filter((x) => x.s < r.end); r.pauses.forEach((x) => { if (!x.e || x.e > r.end) x.e = r.end; }); }
+  }
+  function togglePause(r) {
+    if (!r || r.end) return;
+    r.pauses = r.pauses || [];
+    if (isPaused(r)) r.pauses[r.pauses.length - 1].e = Date.now(); else r.pauses.push({ s: Date.now() });
+  }
+  // Quick notes on a run: tags plus a few words of your own.
+  const RUN_TAGS = ["Died", "Chickened", "Bad game", "Lag", "Interrupted"];
+  function runNotesHTML(r) {
+    return `<div class="run-notes" data-run="${r.id}"><div class="tag-row">${RUN_TAGS.map((t) => `<button type="button" class="tag-chip ${(r.tags || []).includes(t) ? "on" : ""}" data-tag="${esc(t)}" aria-pressed="${(r.tags || []).includes(t)}">${esc(t)}</button>`).join("")}</div>
+      <input type="text" class="run-note" maxlength="120" placeholder="Note (optional)" value="${esc(r.note || "")}" aria-label="Run note"></div>`;
+  }
+  const runNoteText = (r) => [...(r.tags || []), r.note || ""].filter(Boolean).join(" · ");
+  function wireRunNotes(root) {
+    root.querySelectorAll(".run-notes").forEach((box) => {
+      const r = state.runs.find((x) => x.id === box.dataset.run); if (!r) return;
+      box.querySelectorAll(".tag-chip").forEach((b) => (b.onclick = () => {
+        const t = b.dataset.tag; r.tags = r.tags || [];
+        r.tags = r.tags.includes(t) ? r.tags.filter((x) => x !== t) : [...r.tags, t];
+        b.classList.toggle("on"); b.setAttribute("aria-pressed", r.tags.includes(t)); save();
+      }));
+      $(".run-note", box).onchange = (e) => { r.note = e.target.value.trim().slice(0, 120); save(); };
+    });
+  }
+  function endRun() { const r = activeRun(); if (r) finishRun(r); }
   function endSession() {
     endRun();
     const s = activeSession(); if (!s) return;
@@ -559,7 +590,7 @@
   }
   function runStats(list) {
     const done = list.filter((r) => r.end);
-    const times = done.map((r) => r.end - r.start);
+    const times = done.map((r) => runDur(r));
     const total = times.reduce((a, b) => a + b, 0);
     const mfs = list.filter((r) => r.mf > 0);
     return {
@@ -658,7 +689,7 @@
       const base = it && it.slot === "base" ? ITEM_BASES[d.item] : null;
       return `<li class="drop ${d.id === flashId ? "flash" : ""}" data-drop="${d.id}" data-run="${run.id}">
         ${it ? itemIcon(it) : `<span class="item-ico" aria-hidden="true">✎</span>`}
-        <span class="drop-main"><span class="n-${it ? it.type : "misc"}">${esc(text)}</span>${it ? `<small>${esc(TYPE_LABEL[it.type] || (it.slot === "base" ? "Base" : ""))} · ${fmtClock(d.t)}</small>` : `<small>Typed · ${fmtClock(d.t)}</small>`}
+        <span class="drop-main"><span class="n-${it ? it.type : "misc"}">${esc(text)}</span>${it ? `<small>${esc(TYPE_LABEL[it.type] || (it.slot === "base" ? "Base" : ""))} · ${fmtClock(d.t)} · <a class="ext" href="https://traderie.com/diablo2resurrected/products?search=${encodeURIComponent(d.item)}" target="_blank" rel="noopener">Price on Traderie ↗</a></small>` : `<small>Typed · ${fmtClock(d.t)}</small>`}
         ${editable && base ? `<span class="drop-base"><label class="check"><input type="checkbox" class="d-eth" ${d.eth ? "checked" : ""}> Eth</label>
           <select class="d-sock" aria-label="Sockets">${Array.from({ length: base.sock + 1 }, (_, i) => `<option value="${i}" ${i === (d.sock || 0) ? "selected" : ""}>${i ? i + " os" : "No sockets"}</option>`).join("")}</select></span>` : ""}
         </span>
@@ -703,7 +734,7 @@
     if (s && s.end && !state.runs.some((x) => x.sid === s.id)) { si = state.runSessions.indexOf(s); state.runSessions.splice(si, 1); }
     save(); render();
     offerUndo(`Discarded ${r.type} run #${r.n}${r.drops.length ? ` and ${r.drops.length} drop${r.drops.length === 1 ? "" : "s"}` : ""}`, () => {
-      if (!r.end && activeRun()) r.end = Date.now(); // another run started meanwhile: keep only one going
+      if (!r.end && activeRun()) finishRun(r); // another run started meanwhile: keep only one going
       state.runs.splice(Math.min(i, state.runs.length), 0, r);
       if (si >= 0) state.runSessions.splice(Math.min(si, state.runSessions.length), 0, s);
     });
@@ -721,7 +752,7 @@
   function luckStats(list) {
     const sorted = [...list].sort((a, z) => a.start - z.start);
     const drops = sorted.reduce((n, r) => n + r.drops.length, 0);
-    const hours = sorted.filter((r) => r.end).reduce((n, r) => n + (r.end - r.start), 0) / 3600000;
+    const hours = sorted.filter((r) => r.end).reduce((n, r) => n + runDur(r), 0) / 3600000;
     let lastIdx = -1; sorted.forEach((r, i) => { if (r.drops.length) lastIdx = i; });
     return {
       perDrop: drops ? sorted.length / drops : 0,
@@ -770,13 +801,13 @@
     const pad = (n) => String(n).padStart(2, "0");
     const ts = (t) => { if (!t) return ""; const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
     const cell = (v) => { const x = String(v ?? ""); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
-    const rows = [["Character", "Mode", "Run type", "Run #", "Start", "End", "Seconds", "Duration", "MF %", "Drop count", "Drops", "Session start"]];
+    const rows = [["Character", "Mode", "Run type", "Run #", "Start", "End", "Seconds", "Duration", "MF %", "Drop count", "Drops", "Notes", "Session start"]];
     [...state.runs].sort((a, z) => a.start - z.start).forEach((r) => {
       const ch = state.chars.find((x) => x.id === r.charId);
       const s = state.runSessions.find((x) => x.id === r.sid);
       rows.push([ch ? ch.name : "(deleted character)", REALM_LABEL[r.realm] || r.realm || "", r.type, r.n, ts(r.start), ts(r.end),
-        r.end ? Math.round((r.end - r.start) / 1000) : "", r.end ? fmtDur(r.end - r.start) : "running", r.mf || 0,
-        r.drops.length, r.drops.map((d) => dropLabel(d).text).join("; "), ts(s?.start)]);
+        r.end ? Math.round(runDur(r) / 1000) : "", r.end ? fmtDur(runDur(r)) : "running", r.mf || 0,
+        r.drops.length, r.drops.map((d) => dropLabel(d).text).join("; "), runNoteText(r), ts(s?.start)]);
     });
     const csv = "﻿" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
     saveBlob(new Blob([csv], { type: "text/csv" }), `perfect-roll-runs-${new Date().toISOString().slice(0, 10)}.csv`, "Spreadsheet (CSV)", { "text/csv": [".csv"] });
@@ -788,7 +819,7 @@
     const a = done.length >= 3 ? runStats(done).avg : 0;
     const avg = a >= 30000 ? a : 0; // ignore averages from test taps of a few seconds
     const limit = avg ? Math.max(avg * 3, 5 * 60000) : 30 * 60000;
-    const el = Date.now() - run.start;
+    const el = runDur(run);
     return el > limit ? { el, avg } : null;
   }
 
@@ -813,7 +844,7 @@
 
     // History: this character's runs grouped by session, newest first, filtered by the find box.
     const q = sNorm(runFind).split(" ").filter(Boolean);
-    const matches = (r) => { const hay = sNorm(r.type) + " " + r.drops.map(dropHay).join(" "); return q.every((w) => hay.includes(w)); };
+    const matches = (r) => { const hay = sNorm(r.type) + " " + sNorm(runNoteText(r)) + " " + r.drops.map(dropHay).join(" "); return q.every((w) => hay.includes(w)); };
     const hist = mine.filter((r) => r.end && matches(r)).sort((a, z) => z.start - a.start);
     const bySid = new Map();
     hist.forEach((r) => { if (!bySid.has(r.sid)) bySid.set(r.sid, []); bySid.get(r.sid).push(r); });
@@ -831,12 +862,14 @@
           <span class="rs-sub">${esc(types)} · ${t.runs} run${t.runs === 1 ? "" : "s"} · avg ${fmtDur(t.avg)} · ${t.drops} drop${t.drops === 1 ? "" : "s"}${sid === sess?.id ? " · <b class=\"ok\">active</b>" : ""}</span></summary>
         ${list.map((r) => `<div class="run-row" data-run="${r.id}">
           <div class="run-line"><b>#${r.n}</b> <span>${esc(r.type)}</span>
-            <span class="run-time">${fmtClock(r.start)}–${fmtClock(r.end)} · ${fmtDur(r.end - r.start)}</span>
+            <span class="run-time">${fmtClock(r.start)}–${fmtClock(r.end)} · ${fmtDur(runDur(r))}${pausedMs(r) >= 1000 ? ` (paused ${fmtDur(pausedMs(r))})` : ""}</span>
             ${r.mf ? `<span class="badge">${r.mf}% MF</span>` : ""}
             <button class="btn ghost small run-discard" type="button" aria-label="Discard run #${r.n}">✕ Discard</button></div>
+          ${runNoteText(r) ? `<div class="run-note-line">📝 ${esc(runNoteText(r))}</div>` : ""}
           ${dropChipsHTML(r, true)}
-          <details class="run-edit"><summary>Add drop / edit run</summary>
+          <details class="run-edit"><summary>Add drop / notes / edit run</summary>
             ${dropBoxHTML(r.id, "Add a drop to this run…")}
+            ${runNotesHTML(r)}
             <div class="run-edit-grid">
               <label class="field"><span>Run type</span><select class="re-type">${RUN_TYPES.map((k) => `<option ${k === r.type ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></label>
               <label class="field"><span>Run #</span><input type="number" class="re-n" min="1" value="${r.n}"></label>
@@ -856,9 +889,11 @@
           <div class="run-live-head">
             <div><div class="notes">${esc(runChar ? runChar.name : "")} · ${esc(run.type)}</div>
               <h3>Run #${run.n}</h3>
-              <div class="notes">Started ${fmtClock(run.start)}${run.mf ? ` · ${run.mf}% MF` : ""}</div></div>
-            <div class="run-clock" id="runClock">${fmtDur(Date.now() - run.start)}</div>
+              <div class="notes">Started ${fmtClock(run.start)}${run.mf ? ` · ${run.mf}% MF` : ""}${pausedMs(run) >= 1000 && !isPaused(run) ? ` · paused ${fmtDur(pausedMs(run))}` : ""}</div></div>
+            <div class="run-clock-wrap"><div class="run-clock ${isPaused(run) ? "paused" : ""}" id="runClock">${fmtDur(runDur(run))}</div>
+              <button class="btn ${isPaused(run) ? "" : "ghost"} small run-pause" id="runPause" type="button">${isPaused(run) ? "▶ Resume" : "⏸ Pause"}</button></div>
           </div>
+          ${isPaused(run) ? `<p class="notes paused-note">Paused. Town, trades and breaks don't count toward this run's time.</p>` : ""}
           ${(() => {
             const od = overdue(run); if (!od) return "";
             const lastDrop = run.drops.reduce((m, d) => Math.max(m, d.t || 0), 0);
@@ -872,6 +907,7 @@
           <h3 class="grp">Drops this run</h3>
           ${dropBoxHTML(run.id)}
           ${dropChipsHTML(run, true)}
+          <details class="run-more live-notes" ${runNoteText(run) ? "open" : ""}><summary>Run notes</summary>${runNotesHTML(run)}</details>
         ` : `
           <h3>Start a run</h3>
           <div class="run-setup">
@@ -911,7 +947,7 @@
 
       <div class="card" style="margin-top:12px">
         <h3>Run history</h3>
-        ${mine.some((r) => r.end) ? `<label class="field stash-find"><span>Find runs by drop or run type</span>
+        ${mine.some((r) => r.end) ? `<label class="field stash-find"><span>Find runs by drop, run type or note</span>
           <input type="search" id="runFind" placeholder="Shako, Griffon's, Tal Rasha, Mephisto…" value="${esc(runFind)}" autocomplete="off"></label>` : ""}
         ${sessionHTML || `<p class="notes">${q.length ? "No runs match." : `No finished runs yet for ${esc(c.name)}.`}</p>`}
         ${!q.length && sids.length > runSessionsShown ? `<button class="btn ghost small" id="runMore">Show older sessions (${sids.length - runSessionsShown} more)</button>` : ""}
@@ -929,7 +965,7 @@
     if (run) runClock = setInterval(() => {
       const el = $("#runClock"), r = activeRun();
       if (!el || !r) { clearInterval(runClock); return; }
-      el.textContent = fmtDur(Date.now() - r.start);
+      el.textContent = fmtDur(runDur(r));
       const typing = document.activeElement && document.activeElement.matches("input, select, textarea");
       if (!$("#runWarn") && overdue(r) && !typing) render();
     }, 1000);
@@ -944,13 +980,15 @@
       const r = activeRun(); if (!r) return;
       const od = overdue(r), k = b.dataset.od;
       if (k === "keep") r.longOk = true;
-      else if (k === "drop") r.end = Math.max(r.start, r.drops.reduce((m, d) => Math.max(m, d.t || 0), 0));
-      else if (k === "avg" && od) r.end = r.start + Math.round(od.avg);
-      else r.end = Date.now();
+      else if (k === "drop") finishRun(r, r.drops.reduce((m, d) => Math.max(m, d.t || 0), 0));
+      else if (k === "avg" && od) finishRun(r, r.start + pausedMs(r) + Math.round(od.avg));
+      else finishRun(r);
       save(); render();
     }));
     body.querySelectorAll(".sess-share").forEach((b) => (b.onclick = () => { const t = sessionText(c, b.dataset.sid); if (t) shareText(t); }));
     const csv = $("#runCsv"); if (csv) csv.onclick = exportRunsCsv;
+    const pz = $("#runPause"); if (pz) pz.onclick = () => { togglePause(activeRun()); save(); render(); };
+    wireRunNotes(body);
     const nx = $("#runNext"); if (nx) nx.onclick = () => {
       endRun();
       const owner = state.chars.find((x) => x.id === run.charId) || c;
@@ -1098,7 +1136,7 @@
         const { key, data } = await openAcct(picked, $("#unlockPw").value);
         session = { acct: picked, key }; state = normalize(data); registerCustom(); purgePhotos();
         if (state.runs.some((r) => !r.end)) tab = "runs"; // a run is in progress: open straight to it
-        render();
+        render(); showWhatsNew(false);
       } catch (err) {
         btn.disabled = false; btn.textContent = "Unlock";
         $("#unlockErr").textContent = "Wrong password.";
@@ -2736,6 +2774,45 @@
     save(); render();
     $(".menu").open = false;
   };
+  // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
+  const WHATS_NEW = {
+    "1.6.0": [
+      "<b>Runs tab</b> (first tab): time your Mephisto, Baal, Cows and other runs. Each gets a number, start and end time, and your Magic Find (filled in from your gear).",
+      "<b>Drops</b>: pick uniques, set items, essences, keys and statues from a list (type to narrow it). Send them to your stash and check prices on Traderie.",
+      "<b>Big End / Next run buttons</b> at the bottom, a <b>Pause</b> button for town trips, and the screen stays on during runs.",
+      "<b>Stats</b>: average and fastest times, runs per drop, drops per hour, best run types and every item you've found.",
+      "<b>Run notes</b> (died, chickened, lag…), <b>Undo</b> for deletes, <b>share a session</b>, and <b>export runs to a spreadsheet</b> (CSV).",
+      "Runewords only count as ready when the right base is in your stash. New <b>Clear stash</b> and <b>Clear runs</b> buttons.",
+    ],
+  };
+  const WN_KEY = "perfectRoll.whatsNewSeen";
+  const inNativeApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  function openLink(url) { const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.click(); }
+  function sendFeedback() {
+    const body = [
+      "**What happened?**", "", "", "**What did you expect instead?**", "", "", "**Steps to make it happen again (if you know them)**", "", "",
+      "---", `App: Perfect Roll ${APP_VERSION} (${inNativeApp() ? "Android app" : "website"})`,
+      `Screen: ${window.innerWidth}×${window.innerHeight}`, `Device: ${navigator.userAgent}`,
+    ].join("\n");
+    openLink(`https://github.com/jlyle/D2r-gear/issues/new?title=${encodeURIComponent(`Feedback (${APP_VERSION}): `)}&body=${encodeURIComponent(body)}`);
+  }
+  function showWhatsNew(force) {
+    const items = WHATS_NEW[APP_VERSION];
+    let seen = null; try { seen = localStorage.getItem(WN_KEY); } catch (err) { /* ignore */ }
+    if (!items || (!force && seen === APP_VERSION)) return;
+    let dlg = document.getElementById("whatsNew");
+    if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "whatsNew"; dlg.className = "whats-new"; document.body.appendChild(dlg); }
+    dlg.innerHTML = `<h2>What's new in ${esc(APP_VERSION)}</h2><ul>${items.map((t) => `<li>${t}</li>`).join("")}</ul>
+      <p class="notes">Found a bug or have an idea? Feedback opens a pre-filled report on GitHub (free account needed).</p>
+      <div class="row-btns end"><button type="button" class="btn ghost" id="wnFeedback">Send feedback</button><button type="button" class="btn" id="wnOk">Got it</button></div>`;
+    const done = () => { try { localStorage.setItem(WN_KEY, APP_VERSION); } catch (err) { /* ignore */ } dlg.close(); };
+    $("#wnOk", dlg).onclick = done;
+    $("#wnFeedback", dlg).onclick = () => { done(); sendFeedback(); };
+    dlg.addEventListener("cancel", done, { once: true });
+    if (!dlg.open) dlg.showModal();
+  }
+  $("#whatsNewBtn").onclick = () => { $(".menu").open = false; showWhatsNew(true); };
+  $("#feedbackBtn").onclick = () => { $(".menu").open = false; sendFeedback(); };
   // Export = the encrypted account record; still needs the password to open.
   $("#exportBtn").onclick = async () => {
     $(".menu").open = false;
