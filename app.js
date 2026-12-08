@@ -871,10 +871,27 @@
       const s = state.runSessions.find((x) => x.id === r.sid);
       rows.push([ch ? ch.name : "(deleted character)", REALM_LABEL[r.realm] || r.realm || "", r.type, r.n, ts(r.start), ts(r.end),
         r.end ? Math.round(runDur(r) / 1000) : "", r.end ? fmtDur(runDur(r)) : "running", r.mf || 0,
-        r.drops.length, r.drops.map((d) => dropLabel(d).text).join("; "), runNoteText(r), ts(s?.start)]);
+        r.drops.length, r.drops.map((d) => `${dropLabel(d).text} (${r.type} #${r.n})`).join("; "), runNoteText(r), ts(s?.start)]);
     });
     const csv = "﻿" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
     saveBlob(new Blob([csv], { type: "text/csv" }), `perfect-roll-runs-${new Date().toISOString().slice(0, 10)}.csv`, "Spreadsheet (CSV)", { "text/csv": [".csv"] });
+  }
+  // One row per drop, with the run it dropped on.
+  function exportDropsCsv() {
+    const pad = (n) => String(n).padStart(2, "0");
+    const ts = (t) => { if (!t) return ""; const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+    const cell = (v) => { const x = String(v ?? ""); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+    const rows = [["Item", "Type", "Run type", "Run #", "Dropped at", "Character", "Mode", "MF %", "In stash"]];
+    [...state.runs].sort((a, z) => a.start - z.start).forEach((r) => {
+      const ch = state.chars.find((x) => x.id === r.charId);
+      r.drops.forEach((d) => {
+        const it = byName.get(d.item);
+        rows.push([dropLabel(d).text, it ? TYPE_LABEL[it.type] || it.type : "Typed", r.type, r.n, ts(d.t || r.start),
+          ch ? ch.name : "(deleted character)", REALM_LABEL[r.realm] || r.realm || "", r.mf || 0, dropStashed(d, r) ? "Yes" : "No"]);
+      });
+    });
+    const csv = "\ufeff" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
+    saveBlob(new Blob([csv], { type: "text/csv" }), `perfect-roll-drops-${new Date().toISOString().slice(0, 10)}.csv`, "Spreadsheet (CSV)", { "text/csv": [".csv"] });
   }
   // A run left going far longer than usual: [elapsed, limit, average] or null.
   function overdue(run) {
@@ -1015,7 +1032,7 @@
           <input type="search" id="runFind" placeholder="Shako, Griffon's, Tal Rasha, Mephisto…" value="${esc(runFind)}" autocomplete="off"></label>` : ""}
         ${sessionHTML || `<p class="notes">${q.length ? "No runs match." : `No finished runs yet for ${esc(c.name)}.`}</p>`}
         ${!q.length && sids.length > runSessionsShown ? `<button class="btn ghost small" id="runMore">Show older sessions (${sids.length - runSessionsShown} more)</button>` : ""}
-        ${state.runs.some((r) => r.end) ? `<div class="run-export"><button class="btn ghost small" id="runCsv" type="button">Export all runs (CSV)</button><span class="notes">Every character's runs, for a spreadsheet.</span></div>` : ""}
+        ${state.runs.some((r) => r.end) ? `<div class="run-export"><button class="btn ghost small" id="runCsv" type="button">Export all runs (CSV)</button>${state.runs.some((r) => r.drops.length) ? `<button class="btn ghost small" id="dropCsv" type="button">Export drops (CSV)</button>` : ""}<span class="notes">Every character's runs, or one row per drop with the run # it dropped on.</span></div>` : ""}
         ${mine.some((r) => r.end) ? `<div class="run-clear"><span class="notes">Start over: removes finished runs and their drops, and run numbers restart at #1.</span>
           <label class="field"><span>Clear runs</span><select id="runClearType"><option value="*">All run types</option>${[...new Set(mine.filter((r) => r.end).map((r) => r.type))].map((k) => `<option ${k === p.type ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></label>
           <button class="btn ghost small danger" id="runClear">Clear runs…</button></div>` : ""}
@@ -1051,6 +1068,7 @@
     }));
     body.querySelectorAll(".sess-share").forEach((b) => (b.onclick = () => { const t = sessionText(c, b.dataset.sid); if (t) shareText(t); }));
     const csv = $("#runCsv"); if (csv) csv.onclick = exportRunsCsv;
+    const dcsv = $("#dropCsv"); if (dcsv) dcsv.onclick = exportDropsCsv;
     const pz = $("#runPause"); if (pz) pz.onclick = () => { togglePause(activeRun()); save(); render(); };
     wireRunNotes(body);
     const nx = $("#runNext"); if (nx) nx.onclick = () => {
