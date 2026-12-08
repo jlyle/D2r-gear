@@ -2957,7 +2957,8 @@
   };
   const WN_KEY = "perfectRoll.whatsNewSeen";
   const inNativeApp = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-  function openLink(url) { const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.click(); }
+  // The link goes into the page before the click, so the Android app's outside-link handler sees it.
+  function openLink(url) { const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.hidden = true; document.body.appendChild(a); a.click(); a.remove(); }
   function sendFeedback() {
     const body = [
       "**What happened?**", "", "", "**What did you expect instead?**", "", "", "**Steps to make it happen again (if you know them)**", "", "",
@@ -3076,6 +3077,13 @@
   }
   // Export = the encrypted account record; still needs the password to open.
   $("#exportBtn").onclick = () => exportBackup();
+  // The Android app runs the ⋯ menu's Export itself (straight to Downloads) and stops this page's
+  // handler, so note the backup here first (this listener is added before the app's own).
+  document.addEventListener("click", (e) => {
+    if (!inNativeApp() || !state || !(e.target.closest && e.target.closest("#exportBtn"))) return;
+    state.lastBackup = Date.now(); delete state.backupSnooze; save();
+    setTimeout(render, 500);
+  }, true);
   async function exportBackup(quiet) {
     $(".menu").open = false;
     await saveChain;
