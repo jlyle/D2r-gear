@@ -471,3 +471,4 @@ input.qn:focus { outline: none; border-color: var(--accent); background: rgba(12
 input[type=datetime-local] { color-scheme: dark; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .run-edit-grid .field { min-width: 0; }
 .run-edit-grid .field.wide { grid-column: 1 / -1; }
+.btn.ghost.run-discard { margin-left: auto; color: var(--bad); }

@@ -713,7 +713,8 @@
         ${list.map((r) => `<div class="run-row" data-run="${r.id}">
           <div class="run-line"><b>#${r.n}</b> <span>${esc(r.type)}</span>
             <span class="run-time">${fmtClock(r.start)}–${fmtClock(r.end)} · ${fmtDur(r.end - r.start)}</span>
-            ${r.mf ? `<span class="badge">${r.mf}% MF</span>` : ""}</div>
+            ${r.mf ? `<span class="badge">${r.mf}% MF</span>` : ""}
+            <button class="btn ghost small run-discard" type="button" aria-label="Discard run #${r.n}">✕ Discard</button></div>
           ${dropChipsHTML(r, true)}
           <details class="run-edit"><summary>Add drop / edit run</summary>
             ${dropBoxHTML(r.id, "Add a drop to this run…")}
@@ -724,7 +725,6 @@
               <label class="field wide"><span>Start</span><input type="datetime-local" class="re-start" value="${toLocalInput(r.start)}"></label>
               <label class="field wide"><span>End</span><input type="datetime-local" class="re-end" value="${toLocalInput(r.end)}"></label>
             </div>
-            <button class="link danger re-del" type="button">Delete run #${r.n}</button>
           </details>
         </div>`).join("")}
       </details>`;
@@ -840,7 +840,7 @@
       };
       $(".re-start", row).onchange = setTime("start");
       $(".re-end", row).onchange = setTime("end");
-      $(".re-del", row).onclick = () => {
+      $(".run-discard", row).onclick = () => {
         if (!confirm(`Delete ${r.type} run #${r.n}${r.drops.length ? ` and its ${r.drops.length} drop${r.drops.length === 1 ? "" : "s"}` : ""}?`)) return;
         state.runs = state.runs.filter((x) => x !== r);
         const s = state.runSessions.find((x) => x.id === r.sid);
