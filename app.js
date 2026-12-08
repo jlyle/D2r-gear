@@ -866,6 +866,18 @@
     a.href = URL.createObjectURL(blob); a.download = fileName; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+  // File name with each run type and its run-number range, e.g.
+  // perfect-roll-runs-Mephisto-1-42_Baal-1-10-2026-12-08.csv (first 3 types, then "and-N-more").
+  function csvName(kind, runs) {
+    const byType = new Map();
+    runs.forEach((r) => { const t = byType.get(r.type) || { lo: r.n, hi: r.n, last: r.start }; t.lo = Math.min(t.lo, r.n); t.hi = Math.max(t.hi, r.n); t.last = Math.max(t.last, r.start); byType.set(r.type, t); });
+    const slug = (t) => t.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const types = [...byType].sort((a, z) => z[1].last - a[1].last);
+    const parts = types.slice(0, 3).map(([t, x]) => `${slug(t)}-${x.lo === x.hi ? x.lo : `${x.lo}-${x.hi}`}`);
+    if (types.length > 3) parts.push(`and-${types.length - 3}-more`);
+    const d = new Date(), pad = (n) => String(n).padStart(2, "0");
+    return `perfect-roll-${kind}-${parts.length ? parts.join("_") + "-" : ""}${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.csv`;
+  }
   function exportRunsCsv() {
     const pad = (n) => String(n).padStart(2, "0");
     const ts = (t) => { if (!t) return ""; const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
@@ -879,7 +891,7 @@
         r.drops.length, r.drops.map((d) => `${dropLabel(d).text} (${r.type} #${r.n})`).join("; "), runNoteText(r), ts(s?.start)]);
     });
     const csv = "﻿" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
-    saveBlob(new Blob([csv], { type: "text/csv" }), `perfect-roll-runs-${new Date().toISOString().slice(0, 10)}.csv`, "Spreadsheet (CSV)", { "text/csv": [".csv"] });
+    saveBlob(new Blob([csv], { type: "text/csv" }), csvName("runs", state.runs), "Spreadsheet (CSV)", { "text/csv": [".csv"] });
   }
   // One row per drop, with the run it dropped on.
   function exportDropsCsv() {
@@ -896,7 +908,7 @@
       });
     });
     const csv = "\ufeff" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
-    saveBlob(new Blob([csv], { type: "text/csv" }), `perfect-roll-drops-${new Date().toISOString().slice(0, 10)}.csv`, "Spreadsheet (CSV)", { "text/csv": [".csv"] });
+    saveBlob(new Blob([csv], { type: "text/csv" }), csvName("drops", state.runs.filter((r) => r.drops.length)), "Spreadsheet (CSV)", { "text/csv": [".csv"] });
   }
   // A run left going far longer than usual: [elapsed, limit, average] or null.
   function overdue(run) {
