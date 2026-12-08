@@ -123,3 +123,7 @@ Curated items and build guides live in `data.js`. `catalog.js` adds every other 
 In `data.js`: Add an item to `ITEMS`, then reference its exact name in a build's tier lists (`[starter, mid, endgame]`).
 
 Fan-made; not affiliated with Blizzard Entertainment.
+
+## Android release
+
+`tools/release-android.sh /path/to/android-project` pulls `main`, copies the web files into the Android project, bumps `versionCode` (+1) and sets `versionName` to `APP_VERSION` from `data.js`, builds a release bundle and puts it in `~/Downloads/perfect-roll-<version>.aab`. It detects Capacitor, Cordova or a plain project with an `assets/` web folder. Use `--dry-run` first to see what it would do, `--no-build` to skip the Gradle build.
