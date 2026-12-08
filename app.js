@@ -628,7 +628,8 @@
   const DROP_OK = (it) => !it.custom && DROP_GROUPS.some(([, f]) => f(it));
   const DROP_ALL = () => DROP_GROUPS.map(([label, f]) => [label, ITEMS.filter((it) => !it.custom && f(it)).sort((a, z) => (/^(Uniques|Set items)$/.test(label) ? a.name.localeCompare(z.name) : 0))]); // misc groups keep game order
   function dropBoxHTML(runId, placeholder = "Pick a drop: unique, set, essence, key, statue…") {
-    return `<div class="isearch drop-search" data-run="${runId}"><div class="drop-pick"><input type="search" class="isearch-in" placeholder="${esc(placeholder)}" autocomplete="off" enterkeyhint="done" aria-label="Drop name"><button type="button" class="drop-open" aria-label="Show all items">▾</button></div><ul class="isearch-res" hidden></ul></div>`;
+    return `<div class="isearch drop-search" data-run="${runId}"><div class="drop-pick"><input type="search" class="isearch-in" placeholder="${esc(placeholder)}" autocomplete="off" enterkeyhint="done" aria-label="Drop name"><button type="button" class="drop-open" aria-label="Show all items">▾</button>
+      <label class="drop-cam" title="Take a photo of the item's tooltip" aria-label="Add drop from a photo">📷<input type="file" class="drop-photo" data-run="${runId}" accept="image/*" capture="environment" hidden></label></div><ul class="isearch-res" hidden></ul></div>`;
   }
   function wireDropBox(box, onAdd) {
     const inp = $(".isearch-in", box), res = $(".isearch-res", box), tog = $(".drop-open", box);
@@ -686,6 +687,56 @@
   }
   const wantAwake = () => !!(state && state.runs && state.runs.some((r) => !r.end) && (state.runPrefs?.awake ?? true));
   document.addEventListener("visibilitychange", () => syncWakeLock(wantAwake()));
+
+  // Log a drop from a photo of its in-game tooltip: read the name on the device, confirm, add.
+  // The photo is only read, never kept. Optionally put it in the stash with the rolls it read.
+  async function dropFromPhoto(run, file) {
+    const status = $("#scanStatus");
+    const progress = (msg) => { status.textContent = msg; status.hidden = false; };
+    let text = "";
+    try { const worker = await getWorker(progress); progress("Reading the photo…"); text = await readPhoto(worker, file); }
+    catch (err) { status.hidden = true; alert("Couldn't read the photo. The text reader needs an internet connection the first time it loads."); return; }
+    status.hidden = true;
+    const cands = matchItems(text).filter((x) => DROP_OK(x.it) && !x.guess);
+    const d = $("#scanDialog");
+    const url = URL.createObjectURL(file);
+    d.innerHTML = `<form method="dialog" class="stack">
+      <h2>Add drop to ${esc(run.type)} #${run.n}</h2>
+      <img class="scan-thumb" src="${url}" alt="Your photo">
+      ${cands.length ? `<div class="field"><span>Best match${cands.length > 1 ? "es" : ""}</span><div class="cands">
+        ${cands.map((x, i) => `<label class="cand"><input type="radio" name="dcand" value="${esc(x.it.name)}" ${i === 0 ? "checked" : ""}> ${itemLine(x.it)} <span class="runes">${Math.round(Math.min(1, x.score) * 100)}% match</span></label>`).join("")}
+        <label class="cand"><input type="radio" name="dcand" value=""> Something else…</label></div></div>`
+        : `<p class="err">Couldn't read a unique, set item, essence, key or statue name. Pick it below; a closer, straight-on photo usually helps.</p>`}
+      <div id="dOther" ${cands.length ? "hidden" : ""}>${dropBoxHTML("photo", "Pick the drop…")}<p class="notes" id="dPicked"></p></div>
+      <label class="check"><input type="checkbox" id="dStash" checked> Also put it in the shared stash, with the stats read from the photo</label>
+      <details class="raw"><summary>Text read from photo</summary><pre>${esc(text.trim()) || "(nothing)"}</pre></details>
+      <div class="row-btns end"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok">Add drop</button></div>
+    </form>`;
+    let other = null;
+    const chosen = () => { const r = $('input[name="dcand"]:checked', d); return r && r.value ? r.value : other; };
+    d.querySelectorAll('input[name="dcand"]').forEach((r) => (r.onchange = () => { $("#dOther", d).hidden = !!r.value; }));
+    wireDropBox($(".drop-search", d), (drop) => { other = drop.item; $("#dPicked", d).textContent = `Picked: ${drop.item}`; });
+    d.showModal();
+    $("form", d).onsubmit = (e) => {
+      e.preventDefault();
+      if ((e.submitter?.value || "ok") !== "ok") { d.close(); URL.revokeObjectURL(url); return; }
+      const name = chosen();
+      if (!name) { $("#dPicked", d).textContent = "Pick the item first."; $("#dOther", d).hidden = false; return; }
+      d.close(); URL.revokeObjectURL(url);
+      const drop = { id: uid(), item: name, t: Date.now() };
+      run.drops.push(drop);
+      if ($("#dStash", d).checked) {
+        const it = byName.get(name);
+        const note = it ? statNotes(text, it) : "";
+        const target = stashOf(run.realm);
+        if (target === state.stash && !note) drop.stashed = addToStash(name);
+        else if (!note && stackable(name)) sendDropToStash(run, drop);
+        else { const id = uid(); target.push({ id, added: Date.now(), item: name, note }); drop.stashed = id; }
+      }
+      flashId = drop.id; save(); render();
+    };
+    d.oncancel = () => URL.revokeObjectURL(url);
+  }
 
   function addDrop(run, drop) {
     const d = { id: uid(), item: drop.item, t: Date.now() };
@@ -1035,6 +1086,11 @@
       const r = state.runs.find((x) => x.id === box.dataset.run);
       if (r) wireDropBox(box, (drop) => addDrop(r, drop));
     });
+    body.querySelectorAll(".drop-photo").forEach((inp) => (inp.onchange = (e) => {
+      const r = state.runs.find((x) => x.id === inp.dataset.run), f = e.target.files[0];
+      e.target.value = "";
+      if (r && f) dropFromPhoto(r, f);
+    }));
     wireDrops(body);
     body.querySelectorAll(".run-row").forEach((row) => {
       const r = state.runs.find((x) => x.id === row.dataset.run); if (!r) return;
@@ -2791,7 +2847,7 @@
   const WHATS_NEW = {
     "1.6.0": [
       "<b>Runs tab</b> (first tab): time your Mephisto, Baal, Cows and other runs. Each gets a number, start and end time, and your Magic Find (filled in from your gear).",
-      "<b>Drops</b>: pick uniques, set items, essences, keys and statues from a list (type to narrow it). Send them to your stash and check prices on Traderie.",
+      "<b>Drops</b>: pick uniques, set items, essences, keys and statues from a list (type to narrow it), or tap 📷 to add one from a photo of its tooltip. Send them to your stash and check prices on Traderie.",
       "<b>Big End / Next run buttons</b> at the bottom, a <b>Pause</b> button for town trips, and the screen stays on during runs.",
       "<b>Stats</b>: average and fastest times, runs per drop, drops per hour, best run types and every item you've found.",
       "<b>Run notes</b> (died, chickened, lag…), <b>Undo</b> for deletes, <b>share a session</b>, and <b>export runs to a spreadsheet</b> (CSV).",
