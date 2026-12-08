@@ -1742,6 +1742,7 @@
   const RUNE_ORDER = ["El", "Eld", "Tir", "Nef", "Eth", "Ith", "Tal", "Ral", "Ort", "Thul", "Amn", "Sol", "Shael", "Dol", "Hel", "Io", "Lum", "Ko", "Fal", "Lem", "Pul", "Um", "Mal", "Ist", "Gul", "Vex", "Ohm", "Lo", "Sur", "Ber", "Jah", "Cham", "Zod"];
   const runeRank = (r) => RUNE_ORDER.indexOf(r);
   let rwFilter = "all";
+  let rwRune = null;     // rune tapped on the Runewords tab: show every runeword that uses it
   let rwCubeRune = null; // rune picked in "Cube a rune" (null = Ist)
   function stashRunes() {
     const have = {};
@@ -1828,7 +1829,8 @@
     // "Close": you own at least half the runes and are missing at most two.
     const close = all.filter((g) => g.missing.length && g.missing.length <= 2 && g.owned >= Math.ceil(g.runes.length / 2))
       .sort((x, y) => x.missing.length - y.missing.length || (inBuild.has(y.name) - inBuild.has(x.name)) || x.hardest - y.hardest);
-    const chip = (r, ok) => `<span class="rune-chip ${ok ? "have" : "need"}">${esc(r)}</span>`;
+    // Rune chips are buttons: tap one to list every runeword that uses that rune.
+    const chip = (r, ok) => `<button type="button" class="rune-chip ${ok ? "have" : "need"} ${r === rwRune ? "picked" : ""}" data-rw-rune="${esc(r)}" title="Runewords with ${esc(r)}">${esc(r)}</button>`;
     const gemChip = (gm, cls) => `<span class="gem-chip ${cls} gem-${(gm.split(" ").pop() || "").toLowerCase()}">${esc(gm)}</span>`;
     const trLink = (r) => traderieA(r + " Rune", `${esc(r)} ↗`);
     const everyRw = runewordStatus(have);
@@ -1867,6 +1869,23 @@
         </div>
       </div>`;
     })();
+    // Runewords using the tapped rune, by status.
+    const runeCard = () => {
+      const picker = `<label class="field"><span>Runewords that use</span><select id="rwRunePick"><option value="">Pick a rune…</option>${RUNE_ORDER.map((n) => `<option ${n === rwRune ? "selected" : ""}>${n}</option>`).join("")}</select></label>`;
+      if (!rwRune) return `<div class="card rw-by-rune" style="margin-top:12px"><h3>Runewords by rune</h3>${picker}<p class="notes">Or tap any rune on this page.</p></div>`;
+      const list = all.filter((g) => g.runes.includes(rwRune));
+      const st = (g) => (!g.missing.length ? (g.baseQty ? 0 : 1) : g.missing.length <= 2 && g.owned >= Math.ceil(g.runes.length / 2) ? 2 : 3);
+      const groups = [["Ready to make", 0], ["Have the runes, need a base", 1], ["Almost there", 2], ["Further off", 3]].map(([label, k]) => {
+        const gs = list.filter((g) => st(g) === k).sort((x, y) => x.missing.length - y.missing.length || (inBuild.has(y.name) - inBuild.has(x.name)) || (y.req || 0) - (x.req || 0));
+        return gs.length ? `<h4 class="rw-sub">${label} (${gs.length})</h4>${k === 3 ? `<details class="run-more"><summary>Show ${gs.length}</summary>${gs.map(card).join("")}</details>` : gs.map(card).join("")}` : "";
+      }).join("");
+      return `<div class="card rw-by-rune" style="margin-top:12px">
+        <div class="rw-head"><h3>Runewords with ${esc(rwRune)} (${list.length})</h3><button type="button" class="btn small ghost" id="rwRuneClear">Clear</button></div>
+        ${picker}
+        <p class="notes">You hold ${have[rwRune] || 0} ${esc(rwRune)}.${rwFilter === "build" && b ? ` Showing ${esc(b.name)} runewords only.` : ""}</p>
+        ${groups || `<p class="notes">No runeword${rwFilter === "build" ? " for this build" : ""} uses ${esc(rwRune)}.</p>`}
+      </div>`;
+    };
     // Cube a rune: the Horadric Cube recipe that makes the picked rune, with what you hold.
     const cubeCard = (() => {
       const target = RUNE_ORDER.includes(rwCubeRune) && RUNE_ORDER.indexOf(rwCubeRune) > 0 ? rwCubeRune : "Ist";
@@ -1902,7 +1921,7 @@
     body.innerHTML = `
       <div class="card">
         <h3>Runes in your stash</h3>
-        ${total ? `<div class="rw-runes">${RUNE_ORDER.filter((r) => have[r]).map((r) => `<span class="rune-chip have">${r}${have[r] > 1 ? ` ×${have[r]}` : ""}</span>`).join("")}</div>
+        ${total ? `<div class="rw-runes">${RUNE_ORDER.filter((r) => have[r]).map((r) => `<button type="button" class="rune-chip have ${r === rwRune ? "picked" : ""}" data-rw-rune="${r}" title="Runewords with ${r}">${r}${have[r] > 1 ? ` ×${have[r]}` : ""}</button>`).join("")}</div>
           <p class="notes">${total} rune${total === 1 ? "" : "s"}. Add or remove runes on the Stash tab (Gear type: Rune).</p>`
         : `<p class="notes">No runes in your stash yet. Add them on the Stash tab (Gear type: Rune) and this page shows what you can make.</p>`}
         <div class="seg" role="group" aria-label="Which runewords">
@@ -1910,6 +1929,7 @@
           <button class="btn small ${rwFilter === "build" ? "" : "ghost"}" data-rwf="build" ${b ? "" : "disabled"}>${b ? `Only ${esc(b.name)}` : "No build picked"}</button>
         </div>
       </div>
+      ${runeCard()}
       ${cubeCard}
       ${planCard}
       <div class="card" style="margin-top:12px">
@@ -1928,6 +1948,13 @@
         ${close.length ? close.map(card).join("") : `<p class="notes">Nothing within two runes yet.</p>`}
       </div>`;
     body.querySelectorAll("[data-rwf]").forEach((btn) => (btn.onclick = () => { rwFilter = btn.dataset.rwf; render(); }));
+    body.addEventListener("click", (e) => {
+      const t = e.target.closest("[data-rw-rune]"); if (!t) return;
+      rwRune = t.dataset.rwRune; render();
+      requestAnimationFrame(() => document.querySelector(".rw-by-rune")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    });
+    const rp = body.querySelector("#rwRunePick"); if (rp) rp.onchange = () => { rwRune = rp.value || null; render(); };
+    const rc = body.querySelector("#rwRuneClear"); if (rc) rc.onclick = () => { rwRune = null; render(); };
     const cr = body.querySelector("#rwCubeRune"); if (cr) cr.onchange = () => { rwCubeRune = cr.value; render(); };
     body.querySelectorAll("[data-cube-rune]").forEach((b) => (b.onclick = () => { rwCubeRune = b.dataset.cubeRune; render(); body.querySelector(".rw-cube")?.scrollIntoView({ behavior: "smooth", block: "start" }); }));
     const setTarget = (name) => { if (name) c.rwTarget = name; else delete c.rwTarget; save(); render(); };

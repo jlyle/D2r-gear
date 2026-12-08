@@ -513,3 +513,7 @@ dialog.whats-new ul { padding-left: 18px; margin: 0 0 12px; display: grid; gap: 
 .cube-big .cube-recipe { font-size: 16px; }
 .cube-table td, .cube-table th { text-align: left !important; }
 .cube-table .link { font-weight: 600; }
+button.rune-chip { font: 600 13px Inter, sans-serif; cursor: pointer; background: transparent; }
+button.rune-chip.have { background: rgba(95,191,106,.1); }
+.rune-chip.picked { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rw-by-rune .rw-head h3 { margin: 0; flex: 1; }
