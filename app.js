@@ -452,7 +452,10 @@
       return;
     }
     const builds = BUILDS.filter((b) => b.cls === c.cls);
+    const bk = backupDue();
     app.innerHTML = `
+      ${bk ? `<aside class="backup-nag" role="status"><span>💾 <b>Back up your data.</b> ${esc(bk)} Everything is saved only on this ${inNativeApp() ? "phone" : "browser"}.</span>
+        <span class="row-btns"><button class="btn small" id="bkNow" type="button">Export backup</button><button class="btn ghost small" id="bkLater" type="button">Later</button></span></aside>` : ""}
       <section class="card char-head">
         <div class="field"><label>Name</label><input type="text" id="fName" value="${esc(c.name)}"></div>
         <div class="field"><label>Class</label><select id="fCls">${CLASSES.map((k) => `<option ${k === c.cls ? "selected" : ""}>${k}</option>`).join("")}</select></div>
@@ -467,6 +470,8 @@
       ${!["upgrades", "skills", "runewords", "cube", "runs"].includes(tab) ? `<div class="scan-row"><label class="btn scan-btn">📷 Take photo of gear<input type="file" id="scanCam" accept="image/*" capture="environment"></label><label class="btn ghost scan-btn">🖼 From gallery<input type="file" id="scanInput" accept="image/*" multiple></label><span class="notes">Point at the item tooltip in the game — straight on, whole box in frame.</span></div>` : ""}
       <section id="tabBody"></section>`;
 
+    const bkNow = $("#bkNow"); if (bkNow) bkNow.onclick = () => exportBackup();
+    const bkLater = $("#bkLater"); if (bkLater) bkLater.onclick = () => { state.backupSnooze = Date.now() + 3 * 86400000; save(); render(); };
     $("#fName").oninput = (e) => { c.name = e.target.value; save(); renderRoster(); };
     $("#fCls").onchange = (e) => {
       c.cls = e.target.value;
@@ -1223,7 +1228,7 @@
         const { key, data } = await openAcct(picked, $("#unlockPw").value);
         session = { acct: picked, key }; state = normalize(data); registerCustom(); purgePhotos();
         if (state.runs.some((r) => !r.end)) tab = "runs"; // a run is in progress: open straight to it
-        render(); showWhatsNew(false);
+        render(); showWhatsNew(false); autoBackup();
       } catch (err) {
         btn.disabled = false; btn.textContent = "Unlock";
         $("#unlockErr").textContent = "Wrong password.";
@@ -2898,21 +2903,77 @@
     dlg.addEventListener("cancel", done, { once: true });
     if (!dlg.open) dlg.showModal();
   }
+  // ---------- ladder season end ----------
+  // As in the game: ladder characters become non-ladder, and each ladder stash joins the
+  // matching non-ladder stash (stacks of the same rune, gem or key combine). Runs keep their mode.
+  function endLadderSeason() {
+    $(".menu").open = false;
+    const moves = [["SC Ladder", "Softcore"], ["HC Ladder", "Hardcore"]];
+    const chars = state.chars.filter((c) => moves.some(([from]) => realmOf(c) === from));
+    const items = moves.reduce((n, [from]) => n + state.stashes[from].reduce((k, e) => k + qtyOf(e), 0), 0);
+    if (!chars.length && !items) { alert("You have no ladder characters or ladder stash items to move."); return; }
+    const over = moves.map(([from, to]) => {
+      const n = state.chars.filter((c) => realmOf(c) === to || realmOf(c) === from).length;
+      return n > ONLINE_SLOTS ? `${REALM_LABEL[to]} will have ${n} characters (the game allows ${ONLINE_SLOTS}).` : "";
+    }).filter(Boolean);
+    if (!confirm(`Ladder season ended?\n\nThis moves ${chars.length} ladder character${chars.length === 1 ? "" : "s"} to non-ladder and adds ${items} ladder stash item${items === 1 ? "" : "s"} to the non-ladder stashes, the way the game does.${over.length ? "\n\n" + over.join("\n") : ""}\n\nRun history keeps each run's mode.`)) return;
+    const before = JSON.parse(JSON.stringify({ modes: state.chars.map((c) => [c.id, c.mode]), stashes: state.stashes }));
+    for (const [from, to] of moves) {
+      state.chars.forEach((c) => { if (realmOf(c) === from) c.mode = to; });
+      const dest = state.stashes[to];
+      for (const e of state.stashes[from]) {
+        const same = stackable(e.item) && !(e.note || "") && !locOf(e) && dest.find((x) => x.item === e.item && !(x.note || "") && !locOf(x));
+        if (same) same.qty = qtyOf(same) + qtyOf(e); else dest.push(e);
+      }
+      state.stashes[from] = [];
+    }
+    save(); render();
+    showBar(`Moved ${chars.length} character${chars.length === 1 ? "" : "s"} and ${items} item${items === 1 ? "" : "s"} to non-ladder.`, "Undo", () => {
+      const modes = new Map(before.modes);
+      state.chars.forEach((c) => { if (modes.has(c.id)) c.mode = modes.get(c.id); });
+      Object.keys(before.stashes).forEach((k) => (state.stashes[k] = before.stashes[k]));
+      save(); render();
+    }, 10000);
+  }
+  $("#ladderEndBtn").onclick = endLadderSeason;
   $("#whatsNewBtn").onclick = () => { $(".menu").open = false; showWhatsNew(true); };
   $("#feedbackBtn").onclick = () => { $(".menu").open = false; sendFeedback(); };
+  // ---------- backups ----------
+  // Due 7 days after the last export, or after 50 new runs; "Later" snoozes it for 3 days.
+  const BACKUP_DAYS = 7, BACKUP_RUNS = 50;
+  function backupDue() {
+    if (!state || !state.chars.length) return "";
+    if (state.backupSnooze && Date.now() < state.backupSnooze) return "";
+    const last = state.lastBackup || 0;
+    const newRuns = state.runs.filter((r) => r.start > last).length;
+    // Never backed up: wait until there's something worth saving (10 runs or 5 stash items).
+    if (!last) return state.runs.length >= 10 || REALMS.reduce((n, r) => n + state.stashes[r].length, 0) >= 5 ? "You haven't exported a backup yet." : "";
+    const days = Math.floor((Date.now() - last) / 86400000);
+    if (newRuns >= BACKUP_RUNS) return `${newRuns} new runs since your last backup.`;
+    if (days >= BACKUP_DAYS) return `Last backup was ${days} days ago.`;
+    return "";
+  }
+  // In the Android app a due backup is saved on its own after unlocking (it lands in Downloads).
+  async function autoBackup() {
+    if (!inNativeApp() || !backupDue() || (state.backupSnooze && Date.now() < state.backupSnooze)) return;
+    await exportBackup(true);
+    showBar("Backup saved to Downloads.", null, null, 4000);
+  }
   // Export = the encrypted account record; still needs the password to open.
-  $("#exportBtn").onclick = async () => {
+  $("#exportBtn").onclick = () => exportBackup();
+  async function exportBackup(quiet) {
     $(".menu").open = false;
     await saveChain;
+    const done = () => { state.lastBackup = Date.now(); delete state.backupSnooze; save(); render(); };
     const { name, salt, iv, data } = session.acct;
     const blob = new Blob([JSON.stringify({ format: "gear-ledger-account", v: 2, name, salt, iv, data })], { type: "application/json" });
     const fileName = `perfect-roll-${name.replace(/[^\w-]+/g, "_")}-${new Date().toISOString().slice(0, 10)}-v${APP_VERSION}.json`;
     // Browsers that can show a "Save as" window (Chrome/Edge on a computer) let you pick the folder.
-    if (window.showSaveFilePicker) {
+    if (window.showSaveFilePicker && !quiet) {
       try {
         const fh = await window.showSaveFilePicker({ suggestedName: fileName, types: [{ description: "Perfect Roll backup", accept: { "application/json": [".json"] } }] });
         const w = await fh.createWritable(); await w.write(blob); await w.close();
-        return;
+        done(); return;
       } catch (err) {
         if (err && err.name === "AbortError") return; // closed the window without saving
       }
@@ -2922,7 +2983,8 @@
     a.download = fileName;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  };
+    done();
+  }
   $("#importFile").onchange = (e) => importFile(e);
   $("#lockBtn").onclick = async () => { await saveChain; lock(); };
   $("#changePw").onclick = async () => {
