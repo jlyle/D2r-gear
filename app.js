@@ -805,7 +805,12 @@
       state.runs = state.runs.filter((r) => r !== run); save(); render();
     };
     const se = $("#sessEnd"); if (se) se.onclick = () => { endSession(); save(); render(); };
-    $("#runStatsType").onchange = (e) => { runStatsType = e.target.value; render(); };
+    // Picking a run type in Stats also makes it the next run (unless a run is going); "All" only changes the stats.
+    $("#runStatsType").onchange = (e) => {
+      const v = e.target.value;
+      if (v !== "*" && !activeRun()) { p.type = v; runStatsType = null; save(); } else runStatsType = v;
+      render();
+    };
     const rf = $("#runFind"); if (rf) rf.oninput = () => { runFind = rf.value; const pos = rf.selectionStart; render(); const n = $("#runFind"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
     const more = $("#runMore"); if (more) more.onclick = () => { runSessionsShown += 10; render(); };
     const clr = $("#runClear"); if (clr) clr.onclick = () => {
