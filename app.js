@@ -298,11 +298,23 @@
     });
     return changed;
   }
+  // Traderie search filtered to the character's mode: ladder or non-ladder, softcore or hardcore (PC).
+  // Offline characters can't trade, so they get non-ladder prices of the same core.
+  const tradeMode = (realm) => {
+    const r = REALMS.includes(realm) ? realm : (state ? curRealm(state) : "Softcore");
+    const hc = /HC|Hardcore/.test(r), ladder = /Ladder/.test(r);
+    return { hc, ladder, short: `${ladder ? "Ladder" : "Non-ladder"} ${hc ? "HC" : "SC"}` };
+  };
+  function traderieUrl(name, realm) {
+    const m = tradeMode(realm);
+    return `https://traderie.com/diablo2resurrected/products?search=${encodeURIComponent(name)}&prop_Platform=PC&prop_Mode=${m.hc ? "hardcore" : "softcore"}&prop_Ladder=${m.ladder}`;
+  }
+  const traderieA = (name, label, realm) => `<a class="ext" href="${esc(traderieUrl(name, realm))}" target="_blank" rel="noopener" title="Traderie prices: ${esc(tradeMode(realm).short)}">${label}</a>`;
   // Traderie search link; generic rare/crafted entries have no single listing.
   function traderieLink(it) {
     if (!it || it.type === "rare" || (it.type === "charm" && !it.unique1)) return "";
     const q = it.name.replace(/ \((sword|shield|helm)\)$/, "");
-    return `<a class="ext" href="https://traderie.com/diablo2resurrected/products?search=${encodeURIComponent(q)}" target="_blank" rel="noopener">Traderie ↗</a>`;
+    return traderieA(q, `Traderie (${esc(tradeMode().short)}) ↗`);
   }
 
   const cur = () => state.chars.find((c) => c.id === state.current) || null;
@@ -689,7 +701,7 @@
       const base = it && it.slot === "base" ? ITEM_BASES[d.item] : null;
       return `<li class="drop ${d.id === flashId ? "flash" : ""}" data-drop="${d.id}" data-run="${run.id}">
         ${it ? itemIcon(it) : `<span class="item-ico" aria-hidden="true">✎</span>`}
-        <span class="drop-main"><span class="n-${it ? it.type : "misc"}">${esc(text)}</span>${it ? `<small>${esc(TYPE_LABEL[it.type] || (it.slot === "base" ? "Base" : ""))} · ${fmtClock(d.t)} · <a class="ext" href="https://traderie.com/diablo2resurrected/products?search=${encodeURIComponent(d.item)}" target="_blank" rel="noopener">Price on Traderie ↗</a></small>` : `<small>Typed · ${fmtClock(d.t)}</small>`}
+        <span class="drop-main"><span class="n-${it ? it.type : "misc"}">${esc(text)}</span>${it ? `<small>${esc(TYPE_LABEL[it.type] || (it.slot === "base" ? "Base" : ""))} · ${fmtClock(d.t)} · ${traderieA(d.item, `Price on Traderie (${esc(tradeMode(run.realm).short)}) ↗`, run.realm)}</small>` : `<small>Typed · ${fmtClock(d.t)}</small>`}
         ${editable && base ? `<span class="drop-base"><label class="check"><input type="checkbox" class="d-eth" ${d.eth ? "checked" : ""}> Eth</label>
           <select class="d-sock" aria-label="Sockets">${Array.from({ length: base.sock + 1 }, (_, i) => `<option value="${i}" ${i === (d.sock || 0) ? "selected" : ""}>${i ? i + " os" : "No sockets"}</option>`).join("")}</select></span>` : ""}
         </span>
@@ -1721,7 +1733,7 @@
       .sort((x, y) => x.missing.length - y.missing.length || (inBuild.has(y.name) - inBuild.has(x.name)) || x.hardest - y.hardest);
     const chip = (r, ok) => `<span class="rune-chip ${ok ? "have" : "need"}">${esc(r)}</span>`;
     const gemChip = (gm, cls) => `<span class="gem-chip ${cls} gem-${(gm.split(" ").pop() || "").toLowerCase()}">${esc(gm)}</span>`;
-    const trLink = (r) => `<a class="ext" href="https://traderie.com/diablo2resurrected/products?search=${encodeURIComponent(r + " Rune")}" target="_blank" rel="noopener">${esc(r)} ↗</a>`;
+    const trLink = (r) => traderieA(r + " Rune", `${esc(r)} ↗`);
     const everyRw = runewordStatus(have);
     const rwByName = new Map(everyRw.map((g) => [g.name.toLowerCase(), g]));
     for (const g of everyRw) for (const it of g.items) if (it.alias) rwByName.set(String(it.alias).toLowerCase(), g);
@@ -1897,7 +1909,7 @@
         ${gemNeed.length ? `<h4 class="rw-sub">Gems for cubing</h4><div class="rw-runes">${gemNeed.map((x) => `${gemChip(x.gem, x.have >= x.n ? "have" : "need")}<span class="notes">${x.have} of ${x.n}</span>`).join(" ")}</div>
           ${gemShort.length ? `<p class="notes">Short on gems: ${gemShort.map((x) => `${x.n - x.have} ${esc(x.gem)}`).join(", ")}. 3 of a grade make the next grade (see Gem upgrades below).</p>` : ""}` : ""}
         ${short ? `<p class="notes">${below ? `Each ${esc(tRune)} takes ${below.qty} ${esc(below.from)}${below.gem ? ` + ${esc(below.gem)}` : ""}; you have ${runes[below.from] || 0} ${esc(below.from)} and not enough lower runes to make the rest.` : "El is the lowest rune — it can't be cubed."}</p>
-          <div class="notes rw-miss">Trade: <a class="ext" href="https://traderie.com/diablo2resurrected/products?search=${encodeURIComponent(tRune + " Rune")}" target="_blank" rel="noopener">${esc(tRune)} ↗</a>${below ? ` <a class="ext" href="https://traderie.com/diablo2resurrected/products?search=${encodeURIComponent(below.from + " Rune")}" target="_blank" rel="noopener">${esc(below.from)} ↗</a>` : ""}</div>` : ""}
+          <div class="notes rw-miss">Trade: ${traderieA(tRune + " Rune", `${esc(tRune)} ↗`)}${below ? ` ${traderieA(below.from + " Rune", `${esc(below.from)} ↗`)}` : ""}</div>` : ""}
       </div>`;
     body.innerHTML = `
       <div class="card">
