@@ -165,7 +165,7 @@
     const snapshot = JSON.parse(JSON.stringify(state));
     saveChain = saveChain.then(async () => { await sealInto(acct, key, snapshot); writeAccounts(); }).catch(() => {});
   }
-  function lock() { clearInterval(runClock); syncWakeLock(false); unregisterCustom(); session = null; state = null; pickedAcct = null; tab = "gear"; render(); }
+  function lock() { clearInterval(runClock); hideBar(); syncWakeLock(false); unregisterCustom(); session = null; state = null; pickedAcct = null; tab = "gear"; render(); }
 
   // ---------- old photo cleanup ----------
   // Photos used to be stored with items; they no longer are. Remove any left in
@@ -546,7 +546,7 @@
       if (Date.now() - last > 3 * 3600 * 1000) { s.end = last; s = null; }
     }
     if (!s) { s = { id: uid(), start: Date.now(), end: null }; state.runSessions.push(s); }
-    const mf = Number(p.mf[c.id]) || 0;
+    const mf = mfFor(c);
     state.runs.push({ id: uid(), n: nextRunNo(p.type, c.id), type: p.type, charId: c.id, realm: realmOf(c), start: Date.now(), end: null, mf, sid: s.id, drops: [] });
   }
   function endRun() { const r = activeRun(); if (r) r.end = Date.now(); }
@@ -675,9 +675,121 @@
       let n = 0; r.drops.forEach((d) => { if (sendDropToStash(r, d)) n++; });
       if (n) { save(); render(); }
     }));
-    root.querySelectorAll(".d-rm").forEach((b) => (b.onclick = () => { const { r, d } = find(b); if (!d) return; r.drops = r.drops.filter((x) => x !== d); save(); render(); }));
+    root.querySelectorAll(".d-rm").forEach((b) => (b.onclick = () => { const { r, d } = find(b); if (d) removeDrop(r, d); }));
     root.querySelectorAll(".d-eth").forEach((b) => (b.onchange = () => { const { d } = find(b); if (d) { d.eth = b.checked; save(); } }));
     root.querySelectorAll(".d-sock").forEach((b) => (b.onchange = () => { const { d } = find(b); if (d) { d.sock = Number(b.value) || 0; save(); } }));
+  }
+
+  // ---------- Runs: undo bar, MF from gear, luck stats, sharing, CSV ----------
+  // A bar at the bottom of the screen for short messages, optionally with one action (Undo).
+  let barTimer = null;
+  function showBar(msg, actionLabel, action, ms = 7000) {
+    let bar = document.getElementById("undoBar");
+    if (!bar) { bar = document.createElement("div"); bar.id = "undoBar"; bar.className = "undo-bar"; bar.setAttribute("role", "status"); document.body.appendChild(bar); }
+    bar.innerHTML = `<span>${esc(msg)}</span>${actionLabel ? `<button type="button" class="btn small">${esc(actionLabel)}</button>` : ""}`;
+    bar.hidden = false;
+    clearTimeout(barTimer);
+    const btn = $("button", bar);
+    if (btn) btn.onclick = () => { hideBar(); if (state) action(); };
+    barTimer = setTimeout(hideBar, ms);
+  }
+  function hideBar() { clearTimeout(barTimer); const bar = document.getElementById("undoBar"); if (bar) bar.hidden = true; }
+  function offerUndo(msg, restore) { showBar(msg, "Undo", () => { restore(); save(); render(); }); }
+  function discardRun(r) {
+    const i = state.runs.indexOf(r); if (i < 0) return;
+    state.runs.splice(i, 1);
+    const s = state.runSessions.find((x) => x.id === r.sid);
+    let si = -1;
+    if (s && s.end && !state.runs.some((x) => x.sid === s.id)) { si = state.runSessions.indexOf(s); state.runSessions.splice(si, 1); }
+    save(); render();
+    offerUndo(`Discarded ${r.type} run #${r.n}${r.drops.length ? ` and ${r.drops.length} drop${r.drops.length === 1 ? "" : "s"}` : ""}`, () => {
+      if (!r.end && activeRun()) r.end = Date.now(); // another run started meanwhile: keep only one going
+      state.runs.splice(Math.min(i, state.runs.length), 0, r);
+      if (si >= 0) state.runSessions.splice(Math.min(si, state.runSessions.length), 0, s);
+    });
+  }
+  function removeDrop(r, d) {
+    const i = r.drops.indexOf(d); if (i < 0) return;
+    r.drops.splice(i, 1); save(); render();
+    offerUndo(`Removed ${d.item}`, () => r.drops.splice(Math.min(i, r.drops.length), 0, d));
+  }
+  // Magic Find from worn gear and charms (the same totals the Upgrades tab shows).
+  const gearMf = (c) => { try { return Math.max(0, Math.round(statSummary(c).totals.mf || 0)); } catch (err) { return 0; } };
+  const useGearMf = (c) => (runPrefs().mfGear?.[c.id] ?? true) && gearMf(c) > 0;
+  const mfFor = (c) => (useGearMf(c) ? gearMf(c) : Number(runPrefs().mf[c.id]) || 0);
+  // How lucky the runs in `list` were.
+  function luckStats(list) {
+    const sorted = [...list].sort((a, z) => a.start - z.start);
+    const drops = sorted.reduce((n, r) => n + r.drops.length, 0);
+    const hours = sorted.filter((r) => r.end).reduce((n, r) => n + (r.end - r.start), 0) / 3600000;
+    let lastIdx = -1; sorted.forEach((r, i) => { if (r.drops.length) lastIdx = i; });
+    return {
+      perDrop: drops ? sorted.length / drops : 0,
+      since: sorted.length - 1 - lastIdx, anyDrop: lastIdx >= 0,
+      perHour: hours > 0 ? drops / hours : 0,
+    };
+  }
+  function itemLog(list) {
+    const m = new Map();
+    [...list].sort((a, z) => a.start - z.start).forEach((r) => r.drops.forEach((d) => {
+      const e = m.get(d.item) || { item: d.item, n: 0, first: r, firstT: d.t || r.start };
+      e.n++; m.set(d.item, e);
+    }));
+    return [...m.values()].sort((a, z) => z.n - a.n || a.item.localeCompare(z.item));
+  }
+  function sessionText(c, sid) {
+    const all = state.runs.filter((r) => r.sid === sid && r.charId === c.id && r.end).sort((a, z) => a.start - z.start);
+    if (!all.length) return "";
+    const t = runStats(all);
+    const types = new Map(); all.forEach((r) => types.set(r.type, (types.get(r.type) || 0) + 1));
+    const drops = all.flatMap((r) => r.drops.map((d) => `${dropLabel(d).text} (${r.type} #${r.n})`));
+    return [
+      `${c.name} · ${fmtDay(all[0].start)}`,
+      `${t.runs} run${t.runs === 1 ? "" : "s"} (${[...types].map(([k, n]) => `${k} ${n}`).join(", ")}) · avg ${fmtDur(t.avg)} · fastest ${fmtDur(t.fast)} · ${fmtDur(t.total)} total${t.mf ? ` · ${t.mf}% MF` : ""}`,
+      drops.length ? `Drops: ${drops.join(", ")}` : "No drops this time.",
+      "Tracked with Perfect Roll",
+    ].join("\n");
+  }
+  async function shareText(text) {
+    try { if (navigator.share) { await navigator.share({ text }); return; } } catch (err) { if (err && err.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(text); showBar("Session summary copied. Paste it anywhere.", null, null, 4000); return; } catch (err) { /* fall through */ }
+    prompt("Copy this summary:", text);
+  }
+  async function saveBlob(blob, fileName, desc, accept) {
+    if (window.showSaveFilePicker) {
+      try {
+        const fh = await window.showSaveFilePicker({ suggestedName: fileName, types: [{ description: desc, accept }] });
+        const w = await fh.createWritable(); await w.write(blob); await w.close(); return;
+      } catch (err) { if (err && err.name === "AbortError") return; }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = fileName; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function exportRunsCsv() {
+    const pad = (n) => String(n).padStart(2, "0");
+    const ts = (t) => { if (!t) return ""; const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+    const cell = (v) => { const x = String(v ?? ""); return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+    const rows = [["Character", "Mode", "Run type", "Run #", "Start", "End", "Seconds", "Duration", "MF %", "Drop count", "Drops", "Session start"]];
+    [...state.runs].sort((a, z) => a.start - z.start).forEach((r) => {
+      const ch = state.chars.find((x) => x.id === r.charId);
+      const s = state.runSessions.find((x) => x.id === r.sid);
+      rows.push([ch ? ch.name : "(deleted character)", REALM_LABEL[r.realm] || r.realm || "", r.type, r.n, ts(r.start), ts(r.end),
+        r.end ? Math.round((r.end - r.start) / 1000) : "", r.end ? fmtDur(r.end - r.start) : "running", r.mf || 0,
+        r.drops.length, r.drops.map((d) => dropLabel(d).text).join("; "), ts(s?.start)]);
+    });
+    const csv = "﻿" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
+    saveBlob(new Blob([csv], { type: "text/csv" }), `perfect-roll-runs-${new Date().toISOString().slice(0, 10)}.csv`, "Spreadsheet (CSV)", { "text/csv": [".csv"] });
+  }
+  // A run left going far longer than usual: [elapsed, limit, average] or null.
+  function overdue(run) {
+    if (!run || run.end || run.longOk) return null;
+    const done = state.runs.filter((r) => r.end && r.type === run.type && r.charId === run.charId);
+    const a = done.length >= 3 ? runStats(done).avg : 0;
+    const avg = a >= 30000 ? a : 0; // ignore averages from test taps of a few seconds
+    const limit = avg ? Math.max(avg * 3, 5 * 60000) : 30 * 60000;
+    const el = Date.now() - run.start;
+    return el > limit ? { el, avg } : null;
   }
 
   function renderRuns(body, c) {
@@ -689,6 +801,13 @@
     const mine = state.runs.filter((r) => r.charId === c.id);
     const sType = runStatsType === "*" ? "*" : (runStatsType || p.type);
     const st = runStats(mine.filter((r) => sType === "*" || r.type === sType));
+    const statList = mine.filter((r) => sType === "*" || r.type === sType);
+    const lk = luckStats(statList);
+    const items = itemLog(statList);
+    const byType = [...new Set(mine.map((r) => r.type))].map((type) => {
+      const l = mine.filter((r) => r.type === type), t = runStats(l), k = luckStats(l);
+      return { type, runs: t.runs, drops: t.drops, perDrop: k.perDrop, perHour: k.perHour };
+    }).sort((a, z) => z.perHour - a.perHour || z.drops - a.drops);
     const sessRuns = sess ? state.runs.filter((r) => r.sid === sess.id) : [];
     const ss = runStats(sessRuns);
 
@@ -727,6 +846,7 @@
             </div>
           </details>
         </div>`).join("")}
+        <div class="sess-acts"><button class="btn ghost small sess-share" data-sid="${sid}" type="button">Share session</button></div>
       </details>`;
     }).join("");
 
@@ -739,6 +859,14 @@
               <div class="notes">Started ${fmtClock(run.start)}${run.mf ? ` · ${run.mf}% MF` : ""}</div></div>
             <div class="run-clock" id="runClock">${fmtDur(Date.now() - run.start)}</div>
           </div>
+          ${(() => {
+            const od = overdue(run); if (!od) return "";
+            const lastDrop = run.drops.reduce((m, d) => Math.max(m, d.t || 0), 0);
+            return `<div class="run-warn" id="runWarn"><b>Still running?</b> Run #${run.n} has been going ${fmtDur(od.el)}${od.avg ? `, about ${Math.round(od.el / od.avg)}× your ${esc(run.type)} average of ${fmtDur(od.avg)}` : ""}.
+              <div class="row-btns">${lastDrop ? `<button class="btn small" data-od="drop">End at last drop (${fmtClock(lastDrop)})</button>` : ""}
+              ${od.avg ? `<button class="btn small ${lastDrop ? "ghost" : ""}" data-od="avg">End at average (${fmtDur(od.avg)})</button>` : ""}
+              <button class="btn small ghost" data-od="now">End now</button><button class="btn small ghost" data-od="keep">Keep going</button></div></div>`;
+          })()}
           ${runChar && runChar.id !== c.id ? `<p class="notes">This run belongs to ${esc(runChar.name)}. Switch characters to see its history.</p>` : ""}
           <div class="row-btns run-btns"><button class="btn ghost small" id="runCancel" title="Discard this run">Discard run</button></div>
           <h3 class="grp">Drops this run</h3>
@@ -748,7 +876,8 @@
           <h3>Start a run</h3>
           <div class="run-setup">
             <label class="field"><span>Run</span><select id="runType">${RUN_TYPES.map((k) => `<option ${k === p.type ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></label>
-            <label class="field"><span>Magic Find % (${esc(c.name)})</span><input type="number" id="runMf" min="0" max="9999" inputmode="numeric" value="${Number(p.mf[c.id]) || ""}" placeholder="e.g. 450"></label>
+            <div class="field"><label for="runMf"><span>Magic Find % (${esc(c.name)})</span></label><input type="number" id="runMf" min="0" max="9999" inputmode="numeric" value="${useGearMf(c) ? gearMf(c) : Number(p.mf[c.id]) || ""}" placeholder="e.g. 450" ${useGearMf(c) ? "disabled" : ""}>
+              ${gearMf(c) ? `<label class="check mf-gear"><input type="checkbox" id="runMfGear" ${useGearMf(c) ? "checked" : ""}> From gear: ${gearMf(c)}%</label>` : `<small class="notes">Equip gear with MF and it fills in here.</small>`}</div>
           </div>
           <p class="notes">Next is ${esc(p.type)} run #${nextRunNo(p.type, c.id)} for ${esc(c.name)}.</p>
           <label class="check run-awake"><input type="checkbox" id="runAwake" ${(p.awake ?? true) ? "checked" : ""}> Keep the screen on during runs</label>
@@ -768,7 +897,16 @@
           <div><span class="notes">Total time</span><b>${st.done ? fmtDur(st.total) : "—"}</b></div>
           <div><span class="notes">Drops</span><b>${st.drops}</b></div>
           <div><span class="notes">Avg MF</span><b>${st.mf ? st.mf + "%" : "—"}</b></div>
+          <div><span class="notes">Runs per drop</span><b>${lk.perDrop ? lk.perDrop.toFixed(1) : "—"}</b></div>
+          <div><span class="notes">Since last drop</span><b>${st.runs ? `${lk.since} run${lk.since === 1 ? "" : "s"}` : "—"}</b></div>
+          <div><span class="notes">Drops / hour</span><b>${lk.perHour ? lk.perHour.toFixed(1) : "—"}</b></div>
         </div>
+        ${byType.length > 1 ? `<details class="run-more"><summary>Best run types for drops</summary>
+          <table class="run-table"><thead><tr><th>Run</th><th>Runs</th><th>Drops</th><th>Per drop</th><th>Per hour</th></tr></thead><tbody>
+          ${byType.map((x) => `<tr><td>${esc(x.type)}</td><td>${x.runs}</td><td>${x.drops}</td><td>${x.perDrop ? x.perDrop.toFixed(1) : "—"}</td><td>${x.perHour ? x.perHour.toFixed(1) : "—"}</td></tr>`).join("")}
+          </tbody></table></details>` : ""}
+        ${items.length ? `<details class="run-more"><summary>Items found (${items.length})</summary>
+          <ul class="run-items">${items.map((x) => { const it = byName.get(x.item); return `<li><span class="n-${it ? it.type : "misc"}">${esc(x.item)}</span>${x.n > 1 ? ` <b>×${x.n}</b>` : ""}<small>first: ${esc(x.first.type)} #${x.first.n} · ${fmtDay(x.firstT)}</small></li>`; }).join("")}</ul></details>` : ""}
       </div>
 
       <div class="card" style="margin-top:12px">
@@ -777,6 +915,7 @@
           <input type="search" id="runFind" placeholder="Shako, Griffon's, Tal Rasha, Mephisto…" value="${esc(runFind)}" autocomplete="off"></label>` : ""}
         ${sessionHTML || `<p class="notes">${q.length ? "No runs match." : `No finished runs yet for ${esc(c.name)}.`}</p>`}
         ${!q.length && sids.length > runSessionsShown ? `<button class="btn ghost small" id="runMore">Show older sessions (${sids.length - runSessionsShown} more)</button>` : ""}
+        ${state.runs.some((r) => r.end) ? `<div class="run-export"><button class="btn ghost small" id="runCsv" type="button">Export all runs (CSV)</button><span class="notes">Every character's runs, for a spreadsheet.</span></div>` : ""}
         ${mine.some((r) => r.end) ? `<div class="run-clear"><span class="notes">Start over: removes finished runs and their drops, and run numbers restart at #1.</span>
           <label class="field"><span>Clear runs</span><select id="runClearType"><option value="*">All run types</option>${[...new Set(mine.filter((r) => r.end).map((r) => r.type))].map((k) => `<option ${k === p.type ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></label>
           <button class="btn ghost small danger" id="runClear">Clear runs…</button></div>` : ""}
@@ -787,23 +926,38 @@
 
     // Live clock.
     clearInterval(runClock);
-    if (run) runClock = setInterval(() => { const el = $("#runClock"); if (!el || !activeRun()) { clearInterval(runClock); return; } el.textContent = fmtDur(Date.now() - activeRun().start); }, 1000);
+    if (run) runClock = setInterval(() => {
+      const el = $("#runClock"), r = activeRun();
+      if (!el || !r) { clearInterval(runClock); return; }
+      el.textContent = fmtDur(Date.now() - r.start);
+      const typing = document.activeElement && document.activeElement.matches("input, select, textarea");
+      if (!$("#runWarn") && overdue(r) && !typing) render();
+    }, 1000);
 
     syncWakeLock(wantAwake());
     const aw = $("#runAwake"); if (aw) aw.onchange = () => { p.awake = aw.checked; save(); };
     const rt = $("#runType"); if (rt) rt.onchange = () => { p.type = rt.value; runStatsType = null; save(); render(); };
     const mf = $("#runMf"); if (mf) mf.onchange = () => { p.mf[c.id] = Math.max(0, Math.min(9999, Number(mf.value) || 0)); save(); };
-    const go = $("#runStart"); if (go) go.onclick = () => { if (mf) p.mf[c.id] = Math.max(0, Math.min(9999, Number(mf.value) || 0)); startRun(c); save(); render(); };
+    const mg = $("#runMfGear"); if (mg) mg.onchange = () => { p.mfGear = p.mfGear || {}; p.mfGear[c.id] = mg.checked; save(); render(); };
+    const go = $("#runStart"); if (go) go.onclick = () => { if (mf && !mf.disabled) p.mf[c.id] = Math.max(0, Math.min(9999, Number(mf.value) || 0)); startRun(c); save(); render(); };
+    body.querySelectorAll("[data-od]").forEach((b) => (b.onclick = () => {
+      const r = activeRun(); if (!r) return;
+      const od = overdue(r), k = b.dataset.od;
+      if (k === "keep") r.longOk = true;
+      else if (k === "drop") r.end = Math.max(r.start, r.drops.reduce((m, d) => Math.max(m, d.t || 0), 0));
+      else if (k === "avg" && od) r.end = r.start + Math.round(od.avg);
+      else r.end = Date.now();
+      save(); render();
+    }));
+    body.querySelectorAll(".sess-share").forEach((b) => (b.onclick = () => { const t = sessionText(c, b.dataset.sid); if (t) shareText(t); }));
+    const csv = $("#runCsv"); if (csv) csv.onclick = exportRunsCsv;
     const nx = $("#runNext"); if (nx) nx.onclick = () => {
       endRun();
       const owner = state.chars.find((x) => x.id === run.charId) || c;
       p.type = run.type; startRun(owner); save(); render();
     };
     const en = $("#runEnd"); if (en) en.onclick = () => { endRun(); save(); render(); };
-    const cx = $("#runCancel"); if (cx) cx.onclick = () => {
-      if (run.drops.length && !confirm(`Discard run #${run.n} and its ${run.drops.length} drop${run.drops.length === 1 ? "" : "s"}?`)) return;
-      state.runs = state.runs.filter((r) => r !== run); save(); render();
-    };
+    const cx = $("#runCancel"); if (cx) cx.onclick = () => discardRun(run);
     const se = $("#sessEnd"); if (se) se.onclick = () => { endSession(); save(); render(); };
     // Picking a run type in Stats also makes it the next run (unless a run is going); "All" only changes the stats.
     $("#runStatsType").onchange = (e) => {
@@ -845,13 +999,7 @@
       };
       $(".re-start", row).onchange = setTime("start");
       $(".re-end", row).onchange = setTime("end");
-      $(".run-discard", row).onclick = () => {
-        if (!confirm(`Delete ${r.type} run #${r.n}${r.drops.length ? ` and its ${r.drops.length} drop${r.drops.length === 1 ? "" : "s"}` : ""}?`)) return;
-        state.runs = state.runs.filter((x) => x !== r);
-        const s = state.runSessions.find((x) => x.id === r.sid);
-        if (s && s.end && !state.runs.some((x) => x.sid === s.id)) state.runSessions = state.runSessions.filter((x) => x !== s);
-        save(); render();
-      };
+      $(".run-discard", row).onclick = () => discardRun(r);
     });
     const fl = flashId && body.querySelector(".drop.flash");
     flashId = null;
