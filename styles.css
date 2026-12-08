@@ -34,7 +34,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .roster { display: flex; gap: 8px; align-items: center; flex: 1; justify-content: flex-end; min-width: 260px; }
 .roster select { flex: 1; max-width: 280px; }
 
-select, input[type=text], input[type=number], input[type=password], input[type=search], textarea {
+select, input[type=text], input[type=number], input[type=password], input[type=search], input[type=datetime-local], textarea {
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
   padding: 8px 10px; min-height: 40px; width: 100%;
 }
@@ -467,3 +467,7 @@ input.qn:focus { outline: none; border-color: var(--accent); background: rgba(12
 .run-bar .btn { min-height: 60px; font-size: 18px; }
 .run-bar-next { flex: 1; }
 .run-bar-end { flex: 0 0 30%; }
+/* Date/time boxes: dark like the other fields, and never wider than their column */
+input[type=datetime-local] { color-scheme: dark; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.run-edit-grid .field { min-width: 0; }
+.run-edit-grid .field.wide { grid-column: 1 / -1; }

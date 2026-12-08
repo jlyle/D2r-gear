@@ -540,6 +540,11 @@
   function startRun(c) {
     const p = runPrefs();
     let s = activeSession();
+    // A long break (3+ hours since the session's last run) starts a new session.
+    if (s) {
+      const last = state.runs.filter((r) => r.sid === s.id).reduce((m, r) => Math.max(m, r.end || r.start), s.start);
+      if (Date.now() - last > 3 * 3600 * 1000) { s.end = last; s = null; }
+    }
     if (!s) { s = { id: uid(), start: Date.now(), end: null }; state.runSessions.push(s); }
     const mf = Number(p.mf[c.id]) || 0;
     state.runs.push({ id: uid(), n: nextRunNo(p.type, c.id), type: p.type, charId: c.id, realm: realmOf(c), start: Date.now(), end: null, mf, sid: s.id, drops: [] });
@@ -716,8 +721,8 @@
               <label class="field"><span>Run type</span><select class="re-type">${RUN_TYPES.map((k) => `<option ${k === r.type ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></label>
               <label class="field"><span>Run #</span><input type="number" class="re-n" min="1" value="${r.n}"></label>
               <label class="field"><span>Magic Find %</span><input type="number" class="re-mf" min="0" max="9999" value="${r.mf || 0}"></label>
-              <label class="field"><span>Start</span><input type="datetime-local" class="re-start" value="${toLocalInput(r.start)}"></label>
-              <label class="field"><span>End</span><input type="datetime-local" class="re-end" value="${toLocalInput(r.end)}"></label>
+              <label class="field wide"><span>Start</span><input type="datetime-local" class="re-start" value="${toLocalInput(r.start)}"></label>
+              <label class="field wide"><span>End</span><input type="datetime-local" class="re-end" value="${toLocalInput(r.end)}"></label>
             </div>
             <button class="link danger re-del" type="button">Delete run #${r.n}</button>
           </details>
