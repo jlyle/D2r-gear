@@ -59,6 +59,10 @@
   let stashFind = ""; // filter text for the stash list (kept while you remove items)
   // Newest first: entries carry `added`; older ones without it keep their saved order.
   const newestFirst = (list) => list.map((e, i) => ({ e, k: e.added || i })).sort((a, b) => b.k - a.k).map((x) => x.e);
+  const fmtAdded = (t) => {
+    const d = new Date(t), days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86400000);
+    return days === 0 ? `today ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : days === 1 ? "yesterday" : d.toLocaleDateString([], { month: "short", day: "numeric", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  };
   const latestAdded = (list) => list.reduce((m, e) => Math.max(m, e.added || 0), 0);
   let flashId = null; // entry to highlight and scroll to after adding
   function showFlash(body) {
@@ -2060,11 +2064,11 @@
     if (!STASH_TYPES.some(([g]) => g === stashType)) stashType = "helm";
     const ups = new Map(stashUpgrades(c).map((u) => [u.entry.id, u]));
     const orderedGroups = groups.slice().sort((x, y) => latestAdded(state.stash.filter((e) => byName.get(e.item)?.slot === y)) - latestAdded(state.stash.filter((e) => byName.get(e.item)?.slot === x)));
-    const sections = orderedGroups.map((g) => {
-      const entries = newestFirst(state.stash.filter((e) => byName.get(e.item)?.slot === g));
-      if (!entries.length) return "";
-      return `<section class="sgrp"><h3 class="grp">${SLOT_LABELS[g]}</h3>${entries.map((e) => {
+    // Newest first (default): one list, most recent additions at the top. By type: grouped by gear type.
+    const byKind = state.stashSort === "type";
+    const rowFor = (e) => {
         const it = byName.get(e.item);
+        const g = it.slot;
         const u = ups.get(e.id);
         const target = u ? u.slotKey : slotsFor(c, it)[0]?.key;
         const canEquip = it.slot === "charm" || target;
@@ -2072,6 +2076,7 @@
         const loc = locOf(e);
         return `<div class="charm-row ${e.id === flashId ? "flash" : ""}" data-id="${e.id}" data-hay="${esc(hay)}" data-find="${esc((hay + " " + loc).toLowerCase())}">
           <div>
+            ${byKind ? "" : `<div class="added-line">${esc(SLOT_LABELS[g] || "")}${e.added ? ` · added ${esc(fmtAdded(e.added))}` : ""}</div>`}
             ${u ? `<div class="ok up-flag">▲ Upgrade for ${esc(c.name)}: ${esc(u.label)} — ${esc(u.why)}</div>` : ""}
             ${entryHTML(e, it, { noteKey: e.id })}
             ${it.slot === "base" ? baseRowHTML(e) : ""}
@@ -2084,8 +2089,14 @@
             <button class="btn ghost small rm" aria-label="Remove">✕</button>
           </div>
         </div>`;
-      }).join("")}</section>`;
-    }).join("");
+    };
+    const known = state.stash.filter((e) => byName.get(e.item));
+    const sections = !known.length ? "" : byKind
+      ? orderedGroups.map((g) => {
+        const entries = newestFirst(known.filter((e) => byName.get(e.item).slot === g));
+        return entries.length ? `<section class="sgrp"><h3 class="grp">${SLOT_LABELS[g]}</h3>${entries.map(rowFor).join("")}</section>` : "";
+      }).join("")
+      : `<section class="sgrp">${newestFirst(known).map(rowFor).join("")}</section>`;
     body.innerHTML = `
       <div class="card">
         <h3>Shared stash · ${esc(REALM_LABEL[realmOf(c)])}</h3>
@@ -2118,6 +2129,10 @@
       <div class="card" style="margin-top:12px">
         ${state.stash.length ? `<label class="field stash-find"><span>Find in your stash (${stashCount()} item${stashCount() === 1 ? "" : "s"})</span>
           <input type="search" id="stashFind" placeholder="Name, rune, base or stat…" value="${esc(stashFind)}" autocomplete="off"></label>
+          <div class="seg stash-sort" role="group" aria-label="Sort the stash">
+            <button class="btn small ${byKind ? "ghost" : ""}" data-ssort="new" aria-pressed="${!byKind}">Newest first</button>
+            <button class="btn small ${byKind ? "" : "ghost"}" data-ssort="type" aria-pressed="${byKind}">By type</button>
+          </div>
           <p class="notes" id="stashNone" hidden>Nothing in your stash matches.</p>` : ""}
         ${sections || `<p class="notes">Stash is empty. Add the items you're holding onto.</p>`}
         ${state.stash.length ? `<div class="run-clear"><span class="notes">Empties the ${esc(REALM_LABEL[realmOf(c)])} shared stash only. Other modes' stashes, worn gear and custom item definitions stay.</span>
@@ -2135,6 +2150,7 @@
       });
       const none = $("#stashNone", body); if (none) none.hidden = shown > 0 || !q.length;
     };
+    body.querySelectorAll("[data-ssort]").forEach((b) => (b.onclick = () => { state.stashSort = b.dataset.ssort; save(); render(); }));
     const findBox = $("#stashFind", body);
     if (findBox) { findBox.oninput = () => { stashFind = findBox.value; applyFind(); }; applyFind(); }
     const clr = $("#stashClear", body);
