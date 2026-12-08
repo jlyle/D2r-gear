@@ -2053,7 +2053,7 @@
         const ready = (runes[r.rune] || 0) > 0 && gemHave > 0 && jewels > 0;
         return `<div class="craft-row">
           <div class="craft-head"><b>${esc(t.name)} ${esc(r.slot.toLowerCase())}</b>${ready ? `<span class="rw-qty">Have the rune, gem and jewel</span>` : ""}</div>
-          <div class="craft-base">Magic ${esc(r.base)}</div>
+          <div class="craft-base">Magic ${esc(r.base.replace(/^Any /, "any "))}</div>
           <div class="cube-recipe">+ <span class="rune-chip ${(runes[r.rune] || 0) ? "have" : "need"}">${esc(r.rune)}</span> + ${gemChip(t.gem, gemHave ? "have" : "need")} + <span class="rune-chip ${jewels ? "have" : "need"}">any Jewel</span></div>
           <div class="notes craft-mods">${esc(r.mods)}</div>
         </div>`;
