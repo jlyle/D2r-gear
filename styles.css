@@ -510,3 +510,6 @@ dialog.whats-new ul { padding-left: 18px; margin: 0 0 12px; display: grid; gap: 
 .backup-nag .row-btns { margin: 0; }
 .added-line { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
 .stash-sort { margin: 4px 0 10px; }
+.cube-big .cube-recipe { font-size: 16px; }
+.cube-table td, .cube-table th { text-align: left !important; }
+.cube-table .link { font-weight: 600; }

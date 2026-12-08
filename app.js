@@ -1742,6 +1742,7 @@
   const RUNE_ORDER = ["El", "Eld", "Tir", "Nef", "Eth", "Ith", "Tal", "Ral", "Ort", "Thul", "Amn", "Sol", "Shael", "Dol", "Hel", "Io", "Lum", "Ko", "Fal", "Lem", "Pul", "Um", "Mal", "Ist", "Gul", "Vex", "Ohm", "Lo", "Sur", "Ber", "Jah", "Cham", "Zod"];
   const runeRank = (r) => RUNE_ORDER.indexOf(r);
   let rwFilter = "all";
+  let rwCubeRune = null; // rune picked in "Cube a rune" (null = Ist)
   function stashRunes() {
     const have = {};
     for (const e of state.stash) {
@@ -1866,6 +1867,25 @@
         </div>
       </div>`;
     })();
+    // Cube a rune: the Horadric Cube recipe that makes the picked rune, with what you hold.
+    const cubeCard = (() => {
+      const target = RUNE_ORDER.includes(rwCubeRune) && RUNE_ORDER.indexOf(rwCubeRune) > 0 ? rwCubeRune : "Ist";
+      const r = runeRecipe(RUNE_ORDER.indexOf(target) - 1);
+      const gemsHave = stashCounts("gem");
+      const runeHave = have[r.from] || 0, gemHave = r.gem ? gemsHave[r.gem] || 0 : 0;
+      const can = Math.min(Math.floor(runeHave / r.qty), r.gem ? gemHave : Infinity);
+      const row = (x) => `<tr><td><button type="button" class="link" data-cube-rune="${x.to}">${x.to}</button></td><td>${x.qty} × ${x.from}</td><td>${x.gem ? esc(x.gem) : "—"}</td></tr>`;
+      return `<div class="card rw-cube" style="margin-top:12px">
+        <h3>Cube a rune</h3>
+        <label class="field"><span>Rune to make</span><select id="rwCubeRune">${RUNE_ORDER.slice(1).map((n) => `<option ${n === target ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <div class="cube-row cube-big"><div class="cube-recipe">${r.qty} × ${chip(r.from, runeHave >= r.qty)}${r.gem ? ` + ${gemChip(r.gem, gemHave ? "have" : "need")}` : ""} <span class="arrow">→</span> <span class="rune-chip out">${esc(target)}</span></div></div>
+        <p class="notes">Put ${r.qty} ${esc(r.from)} rune${r.qty > 1 ? "s" : ""}${r.gem ? ` and 1 ${esc(r.gem)}` : ""} in the Horadric Cube and transmute.</p>
+        <p class="notes">In your stash: ${runeHave} ${esc(r.from)}${r.gem ? ` · ${gemHave} ${esc(r.gem)}` : ""}. ${can > 0 ? `<b class="ok">You can make ${can} ${esc(target)} now.</b>` : `Short ${runeHave < r.qty ? `${r.qty - runeHave} ${esc(r.from)}` : ""}${runeHave < r.qty && r.gem && !gemHave ? " and " : ""}${r.gem && !gemHave ? `1 ${esc(r.gem)}` : ""}.`}</p>
+        <details class="run-more"><summary>All rune recipes</summary>
+          <table class="run-table cube-table"><thead><tr><th>Makes</th><th>Runes</th><th>Gem</th></tr></thead><tbody>
+          ${RUNE_ORDER.slice(0, -1).map((_, i) => row(runeRecipe(i))).join("")}</tbody></table></details>
+      </div>`;
+    })();
     const card = (g) => {
       const it = g.items[0];
       const used = {}; // mark which of the recipe's runes you already hold
@@ -1890,6 +1910,7 @@
           <button class="btn small ${rwFilter === "build" ? "" : "ghost"}" data-rwf="build" ${b ? "" : "disabled"}>${b ? `Only ${esc(b.name)}` : "No build picked"}</button>
         </div>
       </div>
+      ${cubeCard}
       ${planCard}
       <div class="card" style="margin-top:12px">
         <h3>Ready to make (${ready.length})</h3>
@@ -1907,6 +1928,8 @@
         ${close.length ? close.map(card).join("") : `<p class="notes">Nothing within two runes yet.</p>`}
       </div>`;
     body.querySelectorAll("[data-rwf]").forEach((btn) => (btn.onclick = () => { rwFilter = btn.dataset.rwf; render(); }));
+    const cr = body.querySelector("#rwCubeRune"); if (cr) cr.onchange = () => { rwCubeRune = cr.value; render(); };
+    body.querySelectorAll("[data-cube-rune]").forEach((b) => (b.onclick = () => { rwCubeRune = b.dataset.cubeRune; render(); body.querySelector(".rw-cube")?.scrollIntoView({ behavior: "smooth", block: "start" }); }));
     const setTarget = (name) => { if (name) c.rwTarget = name; else delete c.rwTarget; save(); render(); };
     const inp = body.querySelector("#rwTarget");
     const pick = () => { const g = rwByName.get(inp.value.trim().toLowerCase()); if (g && g !== target) setTarget(g.name); };
