@@ -1855,7 +1855,7 @@
       return `<div class="card rw-plan" style="margin-top:12px">
         <h3>Plan a runeword</h3>${picker}
         <div class="rw-card">
-          <div class="rw-head"><span class="n-runeword rw-name">${esc(target.name)}</span>${status}${inBuild.has(target.name) ? `<span class="badge t2">★ ${esc(b.name)}</span>` : ""}</div>
+          <div class="rw-head"><button type="button" class="n-runeword rw-name rw-name-btn" data-rw-info="${esc(target.name)}">${esc(target.name)}</button>${status}${inBuild.has(target.name) ? `<span class="badge t2">★ ${esc(b.name)}</span>` : ""}</div>
           <div class="rw-runes">${chips}</div>
           <div class="notes">${esc([...target.bases].join(" · ") || "")}${target.req ? ` · lvl ${target.req}` : ""}</div>
           ${(() => { const bs = stashBasesFor(target.name); return `<p class="notes rw-base ${bs.length ? "ok" : ""}">${bs.length ? `Base in stash: ${bs.slice(0, 3).map((e) => `${esc(baseLabel(e))}${locOf(e) ? ` (📍 ${esc(locOf(e))})` : ""}`).join(", ")}` : `No ${target.runes.length}-socket base for it in your stash yet. Add one on the Stash tab under Base.`}</p>`; })()}
@@ -1910,7 +1910,7 @@
       const used = {}; // mark which of the recipe's runes you already hold
       const chips = g.runes.map((r) => { used[r] = (used[r] || 0) + 1; return chip(r, used[r] <= (have[r] || 0)); }).join("");
       return `<div class="rw-card">
-        <div class="rw-head"><span class="n-runeword rw-name">${esc(g.name)}</span>${g.qty ? `<span class="rw-qty" title="How many you can make from the runes and bases in your stash">×${g.qty} <small>can make</small></span>` : ""}${inBuild.has(g.name) ? `<span class="badge t2">★ ${esc(b.name)}</span>` : ""}<button class="btn small ghost rw-plan-btn" data-plan="${esc(g.name)}">Plan</button></div>
+        <div class="rw-head"><button type="button" class="n-runeword rw-name rw-name-btn" data-rw-info="${esc(g.name)}">${esc(g.name)}</button>${g.qty ? `<span class="rw-qty" title="How many you can make from the runes and bases in your stash">×${g.qty} <small>can make</small></span>` : ""}${inBuild.has(g.name) ? `<span class="badge t2">★ ${esc(b.name)}</span>` : ""}<button class="btn small ghost rw-plan-btn" data-plan="${esc(g.name)}">Plan</button></div>
         <div class="rw-runes">${chips}</div>
         <div class="notes">${esc([...g.bases].join(" · ") || "")}${g.req ? ` · lvl ${g.req}` : ""}</div>
         ${(() => { const bs = stashBasesFor(g.name); return bs.length ? `<div class="notes rw-base ok">Base in stash: ${bs.slice(0, 3).map((e) => `${esc(baseLabel(e))}${locOf(e) ? ` (📍 ${esc(locOf(e))})` : ""}`).join(", ")}${bs.length > 3 ? ` +${bs.length - 3} more` : ""}</div>` : `<div class="notes rw-base">No ${g.runes.length}-socket base for it in your stash</div>`; })()}
@@ -2098,8 +2098,8 @@
       const st = new Map(runewordStatus(stashRunes()).map((g) => [rwKey(g.name), g]));
       const list = [...new Set([...RW_FIT.keys()])].filter((k) => baseFitsRw(e.item, sock, k)).map((k) => st.get(k)).filter(Boolean)
         .sort((x, y) => x.missing.length - y.missing.length || (y.req || 0) - (x.req || 0));
-      fits = list.length ? `<div class="base-fits"><span class="notes">Fits ${list.length} runeword${list.length === 1 ? "" : "s"}:</span> ${list.map((g) => `<span class="rune-chip ${g.missing.length ? "need" : "have"}" title="${esc(g.runes.join(" "))}${g.missing.length ? ` · need ${esc(g.missing.join(" "))}` : " · you have the runes"}">${esc(g.name)}${g.missing.length ? ` <small>−${g.missing.length}</small>` : " ✓"}</span>`).join(" ")}</div>
-          <p class="notes">✓ = you have the runes · −N = runes still needed</p>`
+      fits = list.length ? `<div class="base-fits"><span class="notes">Fits ${list.length} runeword${list.length === 1 ? "" : "s"}:</span> ${list.map((g) => `<button type="button" class="rune-chip ${g.missing.length ? "need" : "have"}" data-rw-info="${esc(g.name)}" title="${esc(g.runes.join(" "))}${g.missing.length ? ` · need ${esc(g.missing.join(" "))}` : " · you have the runes"} · tap for details">${esc(g.name)}${g.missing.length ? ` <small>−${g.missing.length}</small>` : " ✓"}</button>`).join(" ")}</div>
+          <p class="notes">✓ = you have the runes · −N = runes still needed · tap a name for details</p>`
         : `<p class="notes">No runeword takes a ${sock}-socket ${esc(BASE_KIND[b.cat])} of this type.</p>`;
     }
     return `<div class="base-ctl">
@@ -2981,6 +2981,43 @@
     dlg.addEventListener("cancel", done, { once: true });
     if (!dlg.open) dlg.showModal();
   }
+  // ---------- runeword details ----------
+  // Tap a runeword name (stash base chips, Runewords tab cards) for its full description.
+  function showRunewordInfo(name) {
+    const have = stashRunes();
+    const g = runewordStatus(have).find((x) => rwKey(x.name) === rwKey(name));
+    if (!g) return;
+    const c = cur();
+    const bases = stashBasesFor(g.name);
+    const used = {};
+    const chips = g.runes.map((r) => { used[r] = (used[r] || 0) + 1; return `<span class="rune-chip ${used[r] <= (have[r] || 0) ? "have" : "need"}">${esc(r)}</span>`; }).join("");
+    const status = !g.missing.length ? (bases.length ? `<span class="rw-qty">Ready to make</span>` : `<span class="badge">Have the runes, need a base</span>`)
+      : `<span class="badge">Need ${g.missing.length} rune${g.missing.length === 1 ? "" : "s"}</span>`;
+    let dlg = document.getElementById("rwInfo");
+    if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "rwInfo"; dlg.className = "whats-new rw-info"; document.body.appendChild(dlg); }
+    dlg.innerHTML = `<h2 class="n-runeword">${esc(g.name)}</h2>
+      <div class="rw-head">${status}${g.req ? `<span class="notes">Level ${g.req}</span>` : ""}</div>
+      <div class="rw-runes">${chips}</div>
+      <p class="notes">Runes in this order: ${esc(g.runes.join(" + "))}</p>
+      ${g.items.map((it) => `<div class="rw-info-item">
+        <p class="notes"><b>${esc(it.bases || [...g.bases].join(" · "))}</b></p>
+        <ul class="tip-stats">${statLines(it.stats).map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>`).join("")}
+      <p class="notes rw-base ${bases.length ? "ok" : ""}">${bases.length ? `Base in stash: ${bases.slice(0, 3).map((e) => `${esc(baseLabel(e))}${locOf(e) ? ` (📍 ${esc(locOf(e))})` : ""}`).join(", ")}` : `No ${g.runes.length}-socket base for it in your stash.`}</p>
+      ${g.missing.length ? `<p class="notes rw-miss">Need: ${g.missing.map((r) => traderieA(r + " Rune", `${esc(r)} ↗`)).join(" ")}</p>` : ""}
+      <div class="row-btns end"><button type="button" class="btn ghost" id="rwInfoPlan">Plan it</button><button type="button" class="btn" id="rwInfoClose">Close</button></div>`;
+    $("#rwInfoClose", dlg).onclick = () => dlg.close();
+    $("#rwInfoPlan", dlg).onclick = () => {
+      dlg.close();
+      if (c) { c.rwTarget = g.name; save(); }
+      tab = "runewords"; render();
+      requestAnimationFrame(() => document.querySelector(".rw-plan")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    };
+    if (!dlg.open) dlg.showModal();
+  }
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-rw-info]");
+    if (t && session) { e.preventDefault(); e.stopPropagation(); showRunewordInfo(t.dataset.rwInfo); }
+  }, true);
   // ---------- ladder season end ----------
   // As in the game: ladder characters become non-ladder, and each ladder stash joins the
   // matching non-ladder stash (stacks of the same rune, gem or key combine). Runs keep their mode.

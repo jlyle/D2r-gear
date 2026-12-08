@@ -517,3 +517,8 @@ button.rune-chip { font: 600 13px Inter, sans-serif; cursor: pointer; background
 button.rune-chip.have { background: rgba(95,191,106,.1); }
 .rune-chip.picked { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rw-by-rune .rw-head h3 { margin: 0; flex: 1; }
+button.rw-name-btn { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-align: left; text-decoration: underline dotted; text-underline-offset: 3px; }
+.base-fits button.rune-chip { text-decoration: underline dotted; text-underline-offset: 3px; }
+.rw-info .rw-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.rw-info .tip-stats { margin: 4px 0 8px; padding-left: 18px; }
+.rw-info h2 { margin-bottom: 6px; }
