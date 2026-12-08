@@ -1327,7 +1327,7 @@
 
   function itemOptions(c, slot, selected) {
     const b = buildOf(c);
-    const dualWield = slot.key === "offhand" && DUAL_WIELD.includes(c.cls);
+    const dualWield = (slot.key === "offhand" || slot.key === "swap_offhand") && DUAL_WIELD.includes(c.cls);
     const isMerc = slot.key.startsWith("merc");
     const usable = ITEMS.filter((i) => (i.slot === slot.list || (dualWield && i.slot === "weapon")) && (isMerc ? mercItemOk(c, slot, i) : !i.cls || i.cls === c.cls));
     const opt = (i) => `<option value="${esc(i.name)}" ${i.name === selected ? "selected" : ""}>${esc(i.name)}${i.alias ? ` (${esc(i.alias)})` : ""} · lvl ${i.req ?? "?"}</option>`;
@@ -1685,7 +1685,7 @@
   function slotsFor(c, it) {
     return [...GEAR_SLOTS, ...mercSlots(c)].filter((s) => {
       const isMerc = s.key.startsWith("merc");
-      const listOk = it.slot === s.list || (s.key === "offhand" && DUAL_WIELD.includes(c.cls) && it.slot === "weapon");
+      const listOk = it.slot === s.list || ((s.key === "offhand" || s.key === "swap_offhand") && DUAL_WIELD.includes(c.cls) && it.slot === "weapon");
       if (!listOk) return false;
       if (isMerc) return mercItemOk(c, s, it);
       return !it.cls || it.cls === c.cls;
@@ -2403,7 +2403,7 @@
   const otherStatsHTML = (totals) => { const o = SUM_OTHER.filter(([k]) => totals[k]); return o.length ? `<dl class="ss-other">${o.map(([k, l, u]) => `<div><dt>${l}</dt><dd>${totals[k] > 0 ? "+" : ""}${totals[k]}${u}</dd></div>`).join("")}</dl>` : ""; };
   const sourcesHTML = (sources) => `<ul>${sources.filter((x) => Object.keys(x.got).length).map((x) => `<li><b>${esc(x.label)}</b> ${esc(x.it.name)}${x.actual ? "" : ` <span class="badge">typical</span>`}<div class="notes">${Object.entries(x.got).map(([k, v]) => esc(fmtGot(k, v))).join(" · ")}</div></li>`).join("") || `<li class="notes">No stats found on worn gear yet.</li>`}</ul>`;
   const RES_PENALTY = { Normal: 0, Nightmare: 40, Hell: 100 };
-  function statSummary(c, slots = GEAR_SLOTS.filter((s) => s.key !== "swap"), withCharms = true) {
+  function statSummary(c, slots = GEAR_SLOTS.filter((s) => !s.key.startsWith("swap")), withCharms = true) {
     const totals = {}, sources = [];
     const take = (label, entry) => {
       const it = byName.get(entry?.item); if (!it) return;
@@ -2466,7 +2466,7 @@
     const allSlots = [...GEAR_SLOTS, ...mercSlots(c)];
     const recs = allSlots.map((s) => ({ s, r: recommendations(c, s.key) })).filter((x) => x.r.status !== "none");
     // Priority: bigger gap first; main gear before weapon swap before merc.
-    const prio = ({ s, r }) => (r.gap ?? 3) * 10 - (s.key.startsWith("merc") ? 4 : s.key === "swap" ? 6 : 0);
+    const prio = ({ s, r }) => (r.gap ?? 3) * 10 - (s.key.startsWith("merc") ? 4 : s.key.startsWith("swap") ? 6 : 0);
     const done = recs.filter((x) => x.r.status === "ok").length;
     const pct = recs.length ? Math.round((done / recs.length) * 100) : 0;
     const todo = recs.filter((x) => x.r.status !== "ok").sort((a, z) => prio(z) - prio(a));
@@ -2771,7 +2771,7 @@
   }
   function defaultDest(c, it) {
     if (it.slot === "charm") return "charms";
-    const slots = slotsFor(c, it).filter((s) => s.key !== "swap" && !s.key.startsWith("merc"));
+    const slots = slotsFor(c, it).filter((s) => !s.key.startsWith("swap") && !s.key.startsWith("merc"));
     const pool = slots.length ? slots : slotsFor(c, it);
     if (tab === "merc") { const m = slotsFor(c, it).find((s) => s.key.startsWith("merc")); if (m) return m.key; }
     if (tab === "stash") return "stash";
@@ -2813,7 +2813,7 @@
     const opt = (i) => `<option value="${esc(i.name)}">${esc(i.name)}${i.alias ? ` (${esc(i.alias)})` : ""}${i.cls && i.cls !== c.cls ? ` — ${i.cls}` : ""}</option>`;
     const rec = new Set();
     if (b) {
-      const keys = type === "ring" ? ["ring"] : type === "charm" ? [] : [type, ...(type === "weapon" ? ["swap", "merc_weapon"] : type === "helm" ? ["merc_helm"] : type === "armor" ? ["merc_armor"] : [])];
+      const keys = type === "ring" ? ["ring"] : type === "charm" ? [] : [type, ...(type === "weapon" ? ["swap", "merc_weapon"] : type === "offhand" ? ["swap_offhand"] : type === "helm" ? ["merc_helm"] : type === "armor" ? ["merc_armor"] : [])];
       keys.forEach((k) => (b.tiers[k] || []).flat().forEach((n) => rec.add(n)));
       if (type === "charm") b.charms.forEach((n) => rec.add(n));
     }

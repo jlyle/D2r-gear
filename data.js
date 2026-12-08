@@ -389,6 +389,7 @@ const GEAR_SLOTS = [
   { key: "ring1", label: "Ring 1", list: "ring" },
   { key: "ring2", label: "Ring 2", list: "ring" },
   { key: "swap", label: "Weapon swap", list: "weapon" },
+  { key: "swap_offhand", label: "Off-hand swap", list: "offhand" },
 ];
 const MERC_SLOTS = [
   { key: "merc_weapon", label: "Merc weapon", list: "weapon", mercOnly: true },
@@ -423,6 +424,7 @@ const CASTER_COMMON = {
   boots: [["Treads of Cthon"], ["Waterwalk", "Silkweave", "War Traveler"], ["Sandstorm Trek", "Rare tri-res boots"]],
   ring: [["Nagelring", "Manald Heal"], ["The Stone of Jordan", "Rare/Crafted FCR ring"], ["The Stone of Jordan", "Bul-Kathos' Wedding Band"]],
   swap: [[], ["Spirit (sword)"], ["Call to Arms"]],
+  swap_offhand: [[], ["Spirit (shield)"], ["Spirit (shield)"]],
   merc_weapon: [["Insight"], ["Insight"], ["Infinity"]],
   merc_helm: [["Tal Rasha's Horadric Crest", "Vampire Gaze"], ["Vampire Gaze", "Tal Rasha's Horadric Crest"], ["Andariel's Visage", "Crown of Ages"]],
   merc_armor: [["Smoke", "Stealth"], ["Treachery", "Duress"], ["Fortitude", "Chains of Honor"]],
@@ -438,6 +440,7 @@ const MELEE_COMMON = {
   boots: [["Treads of Cthon"], ["Gore Rider", "War Traveler"], ["Gore Rider", "Sandstorm Trek"]],
   ring: [["Nagelring", "Manald Heal"], ["Raven Frost", "Rare melee ring"], ["Raven Frost", "Bul-Kathos' Wedding Band"]],
   swap: [[], ["Spirit (sword)"], ["Call to Arms"]],
+  swap_offhand: [[], ["Spirit (shield)"], ["Spirit (shield)"]],
   merc_weapon: [["Insight"], ["Insight", "Obedience"], ["Infinity", "The Reaper's Toll"]],
   merc_helm: [["Vampire Gaze"], ["Vampire Gaze", "Tal Rasha's Horadric Crest"], ["Andariel's Visage", "Crown of Ages"]],
   merc_armor: [["Smoke"], ["Treachery", "Duress"], ["Fortitude", "Chains of Honor"]],
