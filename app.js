@@ -3072,8 +3072,9 @@
   // In the Android app a due backup is saved on its own after unlocking (it lands in Downloads).
   async function autoBackup() {
     if (!inNativeApp() || !backupDue() || (state.backupSnooze && Date.now() < state.backupSnooze)) return;
-    await exportBackup(true);
-    showBar("Backup saved to Downloads.", null, null, 4000);
+    // Tells the app's save code this is the automatic backup: Downloads, no "where to?" question.
+    window.PR_AUTO_BACKUP = true;
+    try { await exportBackup(true); } finally { window.PR_AUTO_BACKUP = false; }
   }
   // Export = the encrypted account record; still needs the password to open.
   $("#exportBtn").onclick = () => exportBackup();
