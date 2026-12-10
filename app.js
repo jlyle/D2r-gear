@@ -2972,6 +2972,13 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.0": [
+      "<b>Crafting recipes</b> on the Gems & Cube tab: every Blood, Caster, Hit Power and Safety craft with its base, rune, gem and fixed mods, marking what your stash already has.",
+      "<b>Off-hand swap</b> slot on the Gear tab, next to Weapon swap (for example Call to Arms with Spirit).",
+      "<b>Back up to Google Drive</b>: Export backup now asks where to save, Google Drive (or any folder) or Downloads. Import backup can open a file straight from Drive.",
+      "<b>All tabs on one screen</b>: the tab row wraps into a grid instead of scrolling sideways.",
+      "Spreadsheet (CSV) exports open the Save window, so they can go to Drive too.",
+    ],
     "1.6.0": [
       "<b>Runs tab</b> (first tab): time your Mephisto, Baal, Cows and other runs. Each gets a number, start and end time, and your Magic Find (filled in from your gear).",
       "<b>Drops</b>: pick uniques, set items, essences, keys and statues from a list (type to narrow it), or tap 📷 to add one from a photo of its tooltip. Send them to your stash and check prices on Traderie.",
