@@ -860,7 +860,9 @@
     prompt("Copy this summary:", text);
   }
   async function saveBlob(blob, fileName, desc, accept) {
-    if (window.showSaveFilePicker) {
+    // Not in the Android app: its WebView lists this "Save as" window but never opens it, so the
+    // save would hang. There the link below is handed to the app's own Save window instead.
+    if (window.showSaveFilePicker && !inNativeApp()) {
       try {
         const fh = await window.showSaveFilePicker({ suggestedName: fileName, types: [{ description: desc, accept }] });
         const w = await fh.createWritable(); await w.write(blob); await w.close(); return;
@@ -2972,6 +2974,11 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.1": [
+      "Fixed: <b>Export runs / drops (CSV)</b> now opens the Save window in the app (it did nothing before).",
+      "Fixed: the backup reminder's <b>Export backup</b> button now saves in the app.",
+      "Also in 1.7: crafting recipes, Off-hand swap slot, Google Drive backups and all tabs on one screen.",
+    ],
     "1.7.0": [
       "<b>Crafting recipes</b> on the Gems & Cube tab: every Blood, Caster, Hit Power and Safety craft with its base, rune, gem and fixed mods, marking what your stash already has.",
       "<b>Off-hand swap</b> slot on the Gear tab, next to Weapon swap (for example Call to Arms with Spirit).",
@@ -3126,7 +3133,7 @@
     const blob = new Blob([JSON.stringify({ format: "gear-ledger-account", v: 2, name, salt, iv, data })], { type: "application/json" });
     const fileName = `perfect-roll-${name.replace(/[^\w-]+/g, "_")}-${new Date().toISOString().slice(0, 10)}-v${APP_VERSION}.json`;
     // Browsers that can show a "Save as" window (Chrome/Edge on a computer) let you pick the folder.
-    if (window.showSaveFilePicker && !quiet) {
+    if (window.showSaveFilePicker && !quiet && !inNativeApp()) { // see saveBlob: hangs in the Android app
       try {
         const fh = await window.showSaveFilePicker({ suggestedName: fileName, types: [{ description: "Perfect Roll backup", accept: { "application/json": [".json"] } }] });
         const w = await fh.createWritable(); await w.write(blob); await w.close();
