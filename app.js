@@ -703,7 +703,7 @@
     const status = $("#scanStatus");
     const progress = (msg) => { status.textContent = msg; status.hidden = false; };
     let text = "";
-    try { const worker = await getWorker(progress); progress("Reading the photo…"); text = await readPhoto(worker, file); }
+    try { const worker = await getWorker(progress); progress("Reading the photo…"); text = await readPhoto(worker, file, (t) => matchItems(t).some((x) => DROP_OK(x.it) && !x.guess)); }
     catch (err) { status.hidden = true; alert("Couldn't read the photo. The text reader needs an internet connection the first time it loads."); return; }
     status.hidden = true;
     const cands = matchItems(text).filter((x) => DROP_OK(x.it) && !x.guess);
@@ -1452,7 +1452,7 @@
       try {
         const worker = await getWorker(progress);
         progress("Reading stats from photo…");
-        const text = await readPhoto(worker, file);
+        const text = await readPhoto(worker, file, (t) => !!statNotes(t, byName.get(en.item)));
         status.hidden = true;
         const lines = statNotes(text, byName.get(en.item));
         if (!lines) { alert("Couldn't find any stat lines in that photo. Try again straight on, closer to the tooltip."); return; }
@@ -2695,27 +2695,110 @@
   // The photo is decoded and shrunk ONCE (a phone photo can be 12-50 megapixels); both
   // readings work from that one copy of the pixels.
   let lastScanSecs = 0;                // how long the last photo took to read, shown with the read text
-  async function readPhoto(worker, file) {
+  // Read a photo. Most of a photo of the screen is game background, so first find the dark
+  // tooltip box and read only that, at full sharpness (several times faster). If that read
+  // doesn't pass `accept` (e.g. no item name found), fall back to reading the whole photo.
+  async function readPhoto(worker, file, accept) {
     const t0 = performance.now();
+    const bmp = await createImageBitmap(file);
+    try {
+      const box = findTooltip(bmp);
+      let text = "";
+      if (box) {
+        text = await readPixels(worker, drawRegion(bmp, box, 1000, 2));
+        if (accept && !accept(text)) text = "";
+      }
+      if (!text) text = await readPixels(worker, drawRegion(bmp, null, 2000, 1));
+      return text;
+    } finally {
+      if (bmp.close) bmp.close(); // free the full-size decode
+      lastScanSecs = (performance.now() - t0) / 1000;
+    }
+  }
+  // Two readings, side by side when there are two readers (see prepImage).
+  async function readPixels(worker, src) {
     const [wa, wb] = worker;
-    const src = await shrinkPhoto(file);
     const ia = prepImage(src), ib = prepImage(src, "text");
     const [a, b] = wa === wb
       ? [await wa.recognize(ia), await wb.recognize(ib)]
       : await Promise.all([wa.recognize(ia), wb.recognize(ib)]);
-    lastScanSecs = (performance.now() - t0) / 1000;
     return (a.data.text || "") + "\n" + (b.data.text || "");
   }
-  async function shrinkPhoto(file) {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-    const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  // Pixels of `box` (or the whole bitmap), scaled so the longer side is at most `max`
+  // (and enlarged at most `up` times).
+  function drawRegion(bmp, box, max, up) {
+    const [x, y, bw, bh] = box || [0, 0, bmp.width, bmp.height];
+    const scale = Math.min(up, max / Math.max(bw, bh));
+    const w = Math.max(1, Math.round(bw * scale)), h = Math.max(1, Math.round(bh * scale));
     const cv = document.createElement("canvas");
     cv.width = w; cv.height = h;
     const ctx = cv.getContext("2d");
-    ctx.drawImage(bmp, 0, 0, w, h);
-    if (bmp.close) bmp.close(); // free the full-size decode right away
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bmp, x, y, bw, bh, 0, 0, w, h);
     return ctx.getImageData(0, 0, w, h);
+  }
+  // Find the item tooltip: the patch of thin bright strokes (text) on a dark box.
+  // Works on a 1000 px copy, in 8 px cells. Returns [x, y, w, h] in photo pixels, or null
+  // when there's no clear tooltip or it already fills most of the photo.
+  function findTooltip(bmp) {
+    const src = drawRegion(bmp, null, 1000, 1), w = src.width, h = src.height, d = src.data;
+    const s = w / bmp.width, n = w * h;
+    const L = new Uint8Array(n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) L[i] = Math.max(d[j], d[j + 1], d[j + 2]);
+    // separable min / max filters of radius r
+    const filt = (a, r, horiz, isMin) => {
+      const o = new Uint8Array(n);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let v = isMin ? 255 : 0;
+        for (let k = -r; k <= r; k++) {
+          const xx = horiz ? x + k : x, yy = horiz ? y : y + k;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+          const t = a[yy * w + xx];
+          v = isMin ? (t < v ? t : v) : (t > v ? t : v);
+        }
+        o[y * w + x] = v;
+      }
+      return o;
+    };
+    const min7 = filt(filt(L, 3, true, true), 3, false, true);          // darkest nearby
+    const ero5 = filt(filt(L, 2, true, true), 2, false, true);
+    const open5 = filt(filt(ero5, 2, true, false), 2, false, false);     // big bright areas only
+    const B = 8, gw = Math.floor(w / B), gh = Math.floor(h / B);
+    const cnt = new Uint16Array(gw * gh), dark = new Float32Array(gw * gh);
+    for (let y = 0; y < gh * B; y++) for (let x = 0; x < gw * B; x++) {
+      const i = y * w + x, c = ((y / B) | 0) * gw + ((x / B) | 0);
+      if (L[i] > 100 && min7[i] < 50 && L[i] - open5[i] > 60) cnt[c]++;   // a thin stroke beside dark
+      if (L[i] < 60) dark[c] += 1 / (B * B);
+    }
+    const seen = new Uint8Array(gw * gh);
+    let best = null;
+    for (let c0 = 0; c0 < gw * gh; c0++) {
+      if (cnt[c0] < 2 || seen[c0]) continue;
+      const q = [c0]; seen[c0] = 1;
+      let x0 = gw, y0 = gh, x1 = 0, y1 = 0, text = 0, cells = 0;
+      while (q.length) {
+        const c = q.pop(), cy = (c / gw) | 0, cx = c % gw;
+        cells++; text += cnt[c];
+        if (cx < x0) x0 = cx; if (cx > x1) x1 = cx; if (cy < y0) y0 = cy; if (cy > y1) y1 = cy;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) {
+          const ny = cy + dy, nx = cx + dx;
+          if (ny < 0 || nx < 0 || ny >= gh || nx >= gw) continue;
+          const nc = ny * gw + nx;
+          if (cnt[nc] >= 2 && !seen[nc]) { seen[nc] = 1; q.push(nc); }
+        }
+      }
+      let dk = 0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) dk += dark[y * gw + x];
+      dk /= (x1 - x0 + 1) * (y1 - y0 + 1);
+      const score = text * dk * dk;
+      if (!best || score > best.score) best = { score, x0, y0, x1, y1, cells };
+    }
+    if (!best || best.cells < 6) return null;
+    const m = 2, X0 = Math.max(0, best.x0 - m), Y0 = Math.max(0, best.y0 - m);
+    const X1 = Math.min(gw - 1, best.x1 + m), Y1 = Math.min(gh - 1, best.y1 + m);
+    if ((X1 - X0 + 1) * (Y1 - Y0 + 1) > 0.7 * gw * gh) return null;
+    const x = X0 * B / s, y = Y0 * B / s;
+    return [x, y, Math.min(bmp.width - x, (X1 + 1) * B / s - x), Math.min(bmp.height - y, (Y1 + 1) * B / s - y)];
   }
   function prepImage(src, mode) {
     const w = src.width, h = src.height;
@@ -2987,7 +3070,7 @@
       const worker = await getWorker(progress);
       for (let i = 0; i < files.length; i++) {
         progress(`Reading photo ${i + 1} of ${files.length}…`);
-        const text = await readPhoto(worker, files[i]);
+        const text = await readPhoto(worker, files[i], (t) => matchItems(t).length > 0);
         status.hidden = true;
         const res = await reviewDialog(c, files[i], text, matchItems(text), i, files.length);
         if (res === "stop") break;
@@ -3013,6 +3096,9 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.4": [
+      "<b>Much faster photo scans</b>: the app finds the item's tooltip in the photo and reads only that, at full sharpness, which also reads small text better. If it can't find an item there, it reads the whole photo as before.",
+    ],
     "1.7.3": [
       "<b>Photo scans about twice as fast</b>: the two readings of each photo now run at the same time. The time each scan took is shown next to <b>Text read from photo</b>.",
       "The version number is now shown next to the title.",
