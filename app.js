@@ -718,7 +718,7 @@
         : `<p class="err">Couldn't read a unique, set item, essence, key or statue name. Pick it below; a closer, straight-on photo usually helps.</p>`}
       <div id="dOther" ${cands.length ? "hidden" : ""}>${dropBoxHTML("photo", "Pick the drop…")}<p class="notes" id="dPicked"></p></div>
       <label class="check"><input type="checkbox" id="dStash" checked> Also put it in the shared stash, with the stats read from the photo</label>
-      <details class="raw"><summary>Text read from photo</summary><pre>${esc(text.trim()) || "(nothing)"}</pre></details>
+      <details class="raw"><summary>Text read from photo (${lastScanSecs.toFixed(1)} s)</summary><pre>${esc(text.trim()) || "(nothing)"}</pre></details>
       <div class="row-btns end"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok">Add drop</button></div>
     </form>`;
     let other = null;
@@ -2657,18 +2657,27 @@
     });
   }
   // One shared load: a second caller (the warm-up, then the scan) waits for the same one.
+  // Two readers are loaded so the two readings of a photo run side by side on separate cores
+  // (about twice as fast on a phone); devices with two cores or fewer share one reader.
   function getWorker(progress) {
     if (progress) ocrProgress = progress;
     if (!ocrWorkerP) {
       ocrWorkerP = (async () => {
         if (!window.Tesseract) await loadScript(TESS_URL);
         ocrProgress("Loading text reader (first time only)…");
-        const w = await Tesseract.createWorker("eng", 1, {
-          logger: (m) => { if (m.status === "recognizing text") ocrProgress(`Reading text… ${Math.round(m.progress * 100)}%`); },
-        });
-        // Only characters that appear in tooltips — cuts most of the noise.
-        await w.setParameters({ tessedit_pageseg_mode: "6", tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-%.,:()'/ Øø" });
-        return w;
+        const make = async () => {
+          const w = await Tesseract.createWorker("eng", 1, {
+            logger: (m) => { if (m.status === "recognizing text") ocrProgress(`Reading text… ${Math.round(m.progress * 100)}%`); },
+          });
+          // Only characters that appear in tooltips — cuts most of the noise.
+          await w.setParameters({ tessedit_pageseg_mode: "6", tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-%.,:()'/ Øø" });
+          return w;
+        };
+        const two = (navigator.hardwareConcurrency || 4) > 2;
+        const a = await make();
+        let b = a;
+        if (two) { try { b = await make(); } catch (err) { b = a; } }
+        return [a, b];
       })().catch((err) => { ocrWorkerP = null; throw err; });
     }
     return ocrWorkerP;
@@ -2685,11 +2694,17 @@
   // keeps only the game's blue and white text, which survives see-through tooltips over busy backgrounds.
   // The photo is decoded and shrunk ONCE (a phone photo can be 12-50 megapixels); both
   // readings work from that one copy of the pixels.
+  let lastScanSecs = 0;                // how long the last photo took to read, shown with the read text
   async function readPhoto(worker, file) {
+    const t0 = performance.now();
+    const [wa, wb] = worker;
     const src = await shrinkPhoto(file);
-    const a = (await worker.recognize(prepImage(src))).data.text || "";
-    const b = (await worker.recognize(prepImage(src, "text"))).data.text || "";
-    return a + "\n" + b;
+    const ia = prepImage(src), ib = prepImage(src, "text");
+    const [a, b] = wa === wb
+      ? [await wa.recognize(ia), await wb.recognize(ib)]
+      : await Promise.all([wa.recognize(ia), wb.recognize(ib)]);
+    lastScanSecs = (performance.now() - t0) / 1000;
+    return (a.data.text || "") + "\n" + (b.data.text || "");
   }
   async function shrinkPhoto(file) {
     const bmp = await createImageBitmap(file);
@@ -2901,7 +2916,7 @@
         <label class="field"><span>Put it in</span><select id="scanDest"></select></label>
         <label class="check" id="moveWrap"><input type="checkbox" id="scanMove" checked> Move the replaced item to the shared stash</label>
         <label class="field"><span>Actual stats (read from the photo — one per line, edit as needed)</span><textarea id="scanNote" rows="6"></textarea></label>
-        <details class="raw"><summary>Text read from photo</summary><pre>${esc(text.trim()) || "(nothing)"}</pre></details>
+        <details class="raw"><summary>Text read from photo (${lastScanSecs.toFixed(1)} s)</summary><pre>${esc(text.trim()) || "(nothing)"}</pre></details>
         <div class="row-btns end">
           <button class="btn ghost" value="skip" formnovalidate>Skip</button>
           ${idx + 1 < total ? `<button class="btn ghost" value="stop" formnovalidate>Stop</button>` : ""}
@@ -2998,6 +3013,10 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.3": [
+      "<b>Photo scans about twice as fast</b>: the two readings of each photo now run at the same time. The time each scan took is shown next to <b>Text read from photo</b>.",
+      "The version number is now shown next to the title.",
+    ],
     "1.7.2": [
       "<b>Faster photo scans</b>: the text reader starts loading as soon as you tap 📷, while the camera is open, and each photo is processed once instead of twice.",
       "Fixed: <b>Export runs / drops (CSV)</b> now opens the Save window in the app (it did nothing before).",
