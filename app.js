@@ -3122,6 +3122,10 @@
   }
   $("#ladderEndBtn").onclick = endLadderSeason;
   $("#whatsNewBtn").onclick = () => { $(".menu").open = false; showWhatsNew(true); };
+  // Show the version in the footer, and at the bottom of the ⋯ menu on the website
+  // (the Android app adds its own "App version" line there).
+  $("#footVersion").textContent = `Perfect Roll v${APP_VERSION}`;
+  if (!inNativeApp()) $(".menu-pop").insertAdjacentHTML("beforeend", `<div class="menu-version">Version ${esc(APP_VERSION)}</div>`);
   $("#feedbackBtn").onclick = () => { $(".menu").open = false; sendFeedback(); };
   // ---------- backups ----------
   // Due 7 days after the last export, or after 50 new runs; "Later" snoozes it for 3 days.

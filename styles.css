@@ -191,6 +191,8 @@ dialog h2 { font-size: 18px; }
 .empty p { color: var(--muted); }
 .notes { font-size: 13px; color: var(--muted); margin-top: 10px; }
 .foot { text-align: center; color: var(--muted); font-size: 12px; padding: 24px 16px 40px; }
+.foot-version { margin-top: 6px; opacity: .8; }
+.menu-pop .menu-version { opacity: .6; font-size: .8em; padding: 6px 12px; }
 
 @media (max-width: 520px) {
   .grid { grid-template-columns: 1fr; }
