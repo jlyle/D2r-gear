@@ -2703,7 +2703,9 @@
     const t0 = performance.now();
     const bmp = await createImageBitmap(file);
     try {
+      const tf = performance.now();
       const box = findTooltip(bmp);
+      const findSecs = (performance.now() - tf) / 1000;
       const readers = worker[0] === worker[1] ? 1 : 2;
       let text = "", how = box ? "tooltip" : "whole photo (no tooltip found)";
       if (box) {
@@ -2711,7 +2713,7 @@
         if (accept && !accept(text)) { text = ""; how = "tooltip, then whole photo"; }
       }
       if (!text) text = await readPixels(worker, drawRegion(bmp, null, 2000, 1));
-      lastScanHow = `${how} · ${bmp.width}×${bmp.height} photo · ${readers} reader${readers > 1 ? "s" : ""}`;
+      lastScanHow = `${how} · ${bmp.width}×${bmp.height} photo · ${readers} reader${readers > 1 ? "s" : ""} · finding ${findSecs.toFixed(1)} s, reading ${((performance.now() - tf) / 1000 - findSecs).toFixed(1)} s`;
       return text;
     } finally {
       if (bmp.close) bmp.close(); // free the full-size decode
@@ -2861,18 +2863,27 @@
 
   function matchItems(text) {
     // Name lines never contain digits; stat lines ("+15 to Strength") must not pose as names.
-    const lines = text.split(/\n+/).filter((l) => !/\d/.test(l)).map(norm).filter((l) => l.length >= 3);
+    // Also skip lines that read like stats even when OCR dropped the digit ("+l to Strength",
+    // "Defense: ..."). The game's font draws o as ⊕, often read as e, so o and e are treated alike.
+    const oe = (s) => s.replace(/o/g, "e");
+    const lines = text.split(/\n+/)
+      .filter((l) => !/\d/.test(l) && !/^\W*[+\-]/.test(l.trim()) && !/:/.test(l) && !/^\W*\S{1,3} t[oe] /i.test(l.trim()))
+      .map(norm).filter((l) => l.length >= 3).map(oe);
     const flat = norm(text).replace(/[ ']/g, "");
     const scored = [];
     for (const it of ITEMS) {
       if (it.type === "rare" || (it.type === "charm" && !it.unique1)) continue;
-      const names = [it.name.replace(/ \((sword|shield|helm|weapon)\)$/, ""), it.alias].filter(Boolean).map(norm);
+      const names = [it.name.replace(/ \((sword|shield|helm|weapon)\)$/, ""), it.alias].filter(Boolean).map(norm).map(oe);
       let best = 0;
       for (const nm of names) for (const l of lines) {
         if (nm.length >= 6 && l.includes(nm) && l.length <= nm.length + 6) best = Math.max(best, 1);
         else best = Math.max(best, sim(l, nm));
       }
-      if (it.runes && flat.includes(norm(it.runes).replace(/ /g, ""))) best = Math.max(best, 0.97); // rune recipe line
+      if (it.runes) {
+        // A runeword's tooltip shows its runes; without them, a name like "Strength" is probably a stat word.
+        if (flat.includes(norm(it.runes).replace(/ /g, ""))) best = Math.max(best, 0.97); // rune recipe line
+        else best = Math.min(best, 0.7);
+      }
       if (best >= 0.6) scored.push({ it, score: best });
     }
     // Spirit / Dream / Fortitude share a name: prefer the one matching the base type.
@@ -3099,6 +3110,10 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.6": [
+      "Photo scans pick the right item more often: the game's ⊕-style o no longer throws off names like Toothrow, and stat lines such as \"+1 to Strength\" are no longer mistaken for the Strength runeword.",
+      "The scan details also show how long finding the tooltip and reading it took.",
+    ],
     "1.7.5": [
       "Photo scans now show what was read (the tooltip, or the whole photo) under <b>Text read from photo</b>, to help track down slow scans.",
     ],
