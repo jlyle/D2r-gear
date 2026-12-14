@@ -3099,6 +3099,9 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.5": [
+      "Photo scans now show what was read (the tooltip, or the whole photo) under <b>Text read from photo</b>, to help track down slow scans.",
+    ],
     "1.7.4": [
       "<b>Much faster photo scans</b>: the app finds the item's tooltip in the photo and reads only that, at full sharpness, which also reads small text better. If it can't find an item there, it reads the whole photo as before.",
     ],
