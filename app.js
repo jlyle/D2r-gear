@@ -2646,7 +2646,8 @@
   // Tesseract.js is loaded from the CDN on first use; photos never leave the device
   // and aren't stored — only the matched item and its stat lines are saved.
   const TESS_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
-  let ocrWorker = null;
+  let ocrWorkerP = null;               // the text reader, loaded once and shared
+  let ocrProgress = () => {};          // where its progress messages go right now
 
   function loadScript(src) {
     return new Promise((res, rej) => {
@@ -2655,27 +2656,42 @@
       document.head.appendChild(s);
     });
   }
-  async function getWorker(progress) {
-    if (ocrWorker) return ocrWorker;
-    if (!window.Tesseract) await loadScript(TESS_URL);
-    progress("Loading text reader (first time only)…");
-    ocrWorker = await Tesseract.createWorker("eng", 1, {
-      logger: (m) => { if (m.status === "recognizing text") progress(`Reading text… ${Math.round(m.progress * 100)}%`); },
-    });
-    // Only characters that appear in tooltips — cuts most of the noise.
-    await ocrWorker.setParameters({ tessedit_pageseg_mode: "6", tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-%.,:()'/ Øø" });
-    return ocrWorker;
+  // One shared load: a second caller (the warm-up, then the scan) waits for the same one.
+  function getWorker(progress) {
+    if (progress) ocrProgress = progress;
+    if (!ocrWorkerP) {
+      ocrWorkerP = (async () => {
+        if (!window.Tesseract) await loadScript(TESS_URL);
+        ocrProgress("Loading text reader (first time only)…");
+        const w = await Tesseract.createWorker("eng", 1, {
+          logger: (m) => { if (m.status === "recognizing text") ocrProgress(`Reading text… ${Math.round(m.progress * 100)}%`); },
+        });
+        // Only characters that appear in tooltips — cuts most of the noise.
+        await w.setParameters({ tessedit_pageseg_mode: "6", tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-%.,:()'/ Øø" });
+        return w;
+      })().catch((err) => { ocrWorkerP = null; throw err; });
+    }
+    return ocrWorkerP;
   }
+  // Start loading the reader the moment a photo button is tapped, so it loads while the camera
+  // is open instead of after the photo comes back. Quiet: the scan shows its own progress.
+  document.addEventListener("pointerdown", (e) => {
+    const lbl = e.target.closest && e.target.closest("label");
+    if (lbl && lbl.querySelector('input[type=file][accept*="image"]')) getWorker().catch(() => {});
+  }, true);
 
   // Grayscale, invert (tooltips are light text on black) and stretch contrast.
   // Two readings of each photo, combined: the usual one (good for gold/green item names) and one that
   // keeps only the game's blue and white text, which survives see-through tooltips over busy backgrounds.
+  // The photo is decoded and shrunk ONCE (a phone photo can be 12-50 megapixels); both
+  // readings work from that one copy of the pixels.
   async function readPhoto(worker, file) {
-    const a = (await worker.recognize(await prepImage(file))).data.text || "";
-    const b = (await worker.recognize(await prepImage(file, "text"))).data.text || "";
+    const src = await shrinkPhoto(file);
+    const a = (await worker.recognize(prepImage(src))).data.text || "";
+    const b = (await worker.recognize(prepImage(src, "text"))).data.text || "";
     return a + "\n" + b;
   }
-  async function prepImage(file, mode) {
+  async function shrinkPhoto(file) {
     const bmp = await createImageBitmap(file);
     const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
     const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
@@ -2683,7 +2699,15 @@
     cv.width = w; cv.height = h;
     const ctx = cv.getContext("2d");
     ctx.drawImage(bmp, 0, 0, w, h);
-    const img = ctx.getImageData(0, 0, w, h), d = img.data;
+    if (bmp.close) bmp.close(); // free the full-size decode right away
+    return ctx.getImageData(0, 0, w, h);
+  }
+  function prepImage(src, mode) {
+    const w = src.width, h = src.height;
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext("2d");
+    const img = new ImageData(new Uint8ClampedArray(src.data), w, h), d = img.data;
     if (mode === "text") {
       for (let i = 0; i < d.length; i += 4) {
         const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
@@ -2974,6 +2998,11 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.2": [
+      "<b>Faster photo scans</b>: the text reader starts loading as soon as you tap 📷, while the camera is open, and each photo is processed once instead of twice.",
+      "Fixed: <b>Export runs / drops (CSV)</b> now opens the Save window in the app (it did nothing before).",
+      "Fixed: the backup reminder's <b>Export backup</b> button now saves in the app.",
+    ],
     "1.7.1": [
       "Fixed: <b>Export runs / drops (CSV)</b> now opens the Save window in the app (it did nothing before).",
       "Fixed: the backup reminder's <b>Export backup</b> button now saves in the app.",
