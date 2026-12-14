@@ -718,7 +718,7 @@
         : `<p class="err">Couldn't read a unique, set item, essence, key or statue name. Pick it below; a closer, straight-on photo usually helps.</p>`}
       <div id="dOther" ${cands.length ? "hidden" : ""}>${dropBoxHTML("photo", "Pick the drop…")}<p class="notes" id="dPicked"></p></div>
       <label class="check"><input type="checkbox" id="dStash" checked> Also put it in the shared stash, with the stats read from the photo</label>
-      <details class="raw"><summary>Text read from photo (${lastScanSecs.toFixed(1)} s)</summary><pre>${esc(text.trim()) || "(nothing)"}</pre></details>
+      <details class="raw"><summary>Text read from photo (${lastScanSecs.toFixed(1)} s)</summary><p class="notes">Read: ${esc(lastScanHow)}</p><pre>${esc(text.trim()) || "(nothing)"}</pre></details>
       <div class="row-btns end"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn" value="ok">Add drop</button></div>
     </form>`;
     let other = null;
@@ -2695,6 +2695,7 @@
   // The photo is decoded and shrunk ONCE (a phone photo can be 12-50 megapixels); both
   // readings work from that one copy of the pixels.
   let lastScanSecs = 0;                // how long the last photo took to read, shown with the read text
+  let lastScanHow = "";                // what was read: the tooltip, or the whole photo (and why)
   // Read a photo. Most of a photo of the screen is game background, so first find the dark
   // tooltip box and read only that, at full sharpness (several times faster). If that read
   // doesn't pass `accept` (e.g. no item name found), fall back to reading the whole photo.
@@ -2703,12 +2704,14 @@
     const bmp = await createImageBitmap(file);
     try {
       const box = findTooltip(bmp);
-      let text = "";
+      const readers = worker[0] === worker[1] ? 1 : 2;
+      let text = "", how = box ? "tooltip" : "whole photo (no tooltip found)";
       if (box) {
         text = await readPixels(worker, drawRegion(bmp, box, 1000, 2));
-        if (accept && !accept(text)) text = "";
+        if (accept && !accept(text)) { text = ""; how = "tooltip, then whole photo"; }
       }
       if (!text) text = await readPixels(worker, drawRegion(bmp, null, 2000, 1));
+      lastScanHow = `${how} · ${bmp.width}×${bmp.height} photo · ${readers} reader${readers > 1 ? "s" : ""}`;
       return text;
     } finally {
       if (bmp.close) bmp.close(); // free the full-size decode
@@ -2999,7 +3002,7 @@
         <label class="field"><span>Put it in</span><select id="scanDest"></select></label>
         <label class="check" id="moveWrap"><input type="checkbox" id="scanMove" checked> Move the replaced item to the shared stash</label>
         <label class="field"><span>Actual stats (read from the photo — one per line, edit as needed)</span><textarea id="scanNote" rows="6"></textarea></label>
-        <details class="raw"><summary>Text read from photo (${lastScanSecs.toFixed(1)} s)</summary><pre>${esc(text.trim()) || "(nothing)"}</pre></details>
+        <details class="raw"><summary>Text read from photo (${lastScanSecs.toFixed(1)} s)</summary><p class="notes">Read: ${esc(lastScanHow)}</p><pre>${esc(text.trim()) || "(nothing)"}</pre></details>
         <div class="row-btns end">
           <button class="btn ghost" value="skip" formnovalidate>Skip</button>
           ${idx + 1 < total ? `<button class="btn ghost" value="stop" formnovalidate>Stop</button>` : ""}
