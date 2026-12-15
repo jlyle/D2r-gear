@@ -2695,7 +2695,9 @@
   // The photo is decoded and shrunk ONCE (a phone photo can be 12-50 megapixels); both
   // readings work from that one copy of the pixels.
   let lastScanSecs = 0;                // how long the last photo took to read, shown with the read text
-  let lastScanHow = "";                // what was read: the tooltip, or the whole photo (and why)
+  let lastScanHow = "";
+  // Browser engine version (the app runs in Android System WebView, the site in Chrome).
+  const engineVersion = () => ((navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1] || "?");                // what was read: the tooltip, or the whole photo (and why)
   // Read a photo. Most of a photo of the screen is game background, so first find the dark
   // tooltip box and read only that, at full sharpness (several times faster). If that read
   // doesn't pass `accept` (e.g. no item name found), fall back to reading the whole photo.
@@ -2713,7 +2715,7 @@
         if (accept && !accept(text)) { text = ""; how = "tooltip, then whole photo"; }
       }
       if (!text) text = await readPixels(worker, drawRegion(bmp, null, 2000, 1));
-      lastScanHow = `${how} · ${bmp.width}×${bmp.height} photo · ${readers} reader${readers > 1 ? "s" : ""} · finding ${findSecs.toFixed(1)} s, reading ${((performance.now() - tf) / 1000 - findSecs).toFixed(1)} s`;
+      lastScanHow = `${how} · ${bmp.width}×${bmp.height} photo · ${readers} reader${readers > 1 ? "s" : ""} · finding ${findSecs.toFixed(1)} s, reading ${((performance.now() - tf) / 1000 - findSecs).toFixed(1)} s · engine ${engineVersion()}`;
       return text;
     } finally {
       if (bmp.close) bmp.close(); // free the full-size decode
