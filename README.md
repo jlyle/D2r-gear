@@ -132,4 +132,10 @@ Fan-made; not affiliated with Blizzard Entertainment.
 
 ## Android release
 
-`tools/release-android.sh /path/to/android-project` pulls `main`, copies the web files into the Android project, bumps `versionCode` (+1) and sets `versionName` to `APP_VERSION` from `data.js`, builds a release bundle and puts it in `~/Downloads/perfect-roll-<version>.aab`. It detects Capacitor, Cordova or a plain project with an `assets/` web folder. Use `--dry-run` first to see what it would do, `--no-build` to skip the Gradle build.
+`tools/build-perfect-roll.sh [version]` builds an Android release from any Fedora or Ubuntu machine, even a new one without git. It installs git and the GitHub CLI if needed, signs in to GitHub, clones this repo and `gear-ledger-android` into `~/git`, sets the app version, runs the **Sync from website** build on GitHub Actions and downloads the `.aab` into `~/Downloads/pr-<version>`. Run it after `APP_VERSION` in `data.js` is set to the new version. On a new machine:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jlyle/D2r-gear/main/tools/build-perfect-roll.sh -o /tmp/b.sh && bash /tmp/b.sh 1.7.7
+```
+
+Then upload the `.aab` in Play Console (Closed testing → Alpha).
