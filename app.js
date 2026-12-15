@@ -2871,7 +2871,9 @@
     const lines = text.split(/\n+/)
       .filter((l) => !/\d/.test(l) && !/^\W*[+\-]/.test(l.trim()) && !/:/.test(l) && !/^\W*\S{1,3} t[oe] /i.test(l.trim()))
       .map(norm).filter((l) => l.length >= 3).map(oe);
-    const flat = norm(text).replace(/[ ']/g, "");
+    const flat = oe(norm(text).replace(/[ ']/g, ""));
+    // Each line squashed (no spaces/quotes), to spot a runeword's rune line ('VexVexLoJah') even when a letter is misread.
+    const squashed = text.split(/\n+/).map((l) => oe(norm(l).replace(/[ ']/g, ""))).filter((l) => l.length >= 4);
     const scored = [];
     for (const it of ITEMS) {
       if (it.type === "rare" || (it.type === "charm" && !it.unique1)) continue;
@@ -2883,13 +2885,16 @@
       }
       if (it.runes) {
         // A runeword's tooltip shows its runes; without them, a name like "Strength" is probably a stat word.
-        if (flat.includes(norm(it.runes).replace(/ /g, ""))) best = Math.max(best, 0.97); // rune recipe line
-        else best = Math.min(best, 0.7);
+        const recipe = oe(norm(it.runes).replace(/ /g, ""));
+        if (flat.includes(recipe) || squashed.some((l) => Math.abs(l.length - recipe.length) <= 3 && sim(l, recipe) >= 0.75)) {
+          best = Math.max(best, 0.97) + 0.03; // rune recipe line: a runeword, ahead of its base
+        } else best = Math.min(best, 0.7);
       }
+      if (it.type === "base") best -= 0.02; // a unique/set/runeword with the same name match comes first
       if (best >= 0.6) scored.push({ it, score: best });
     }
     // Spirit / Dream / Fortitude share a name: prefer the one matching the base type.
-    const shieldy = /(shield|monarch|targe|aegis|ward|pavise|buckler|grimoire|tome|codex|trophy|head)/.test(norm(text));
+    const shieldy = new RegExp(oe("(shield|monarch|targe|aegis|ward|pavise|buckler|grimoire|tome|codex|trophy|head)")).test(oe(norm(text)));
     scored.forEach((s) => {
       if (/\((shield)\)$/.test(s.it.name)) s.score += shieldy ? 0.01 : -0.01;
       if (/\((sword|weapon)\)$/.test(s.it.name)) s.score += shieldy ? -0.01 : 0.01;
@@ -3112,6 +3117,9 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.7": [
+      "Photo scans of runewords pick the runeword (e.g. Phoenix) instead of its base (Monarch), even when a letter of the rune line is misread.",
+    ],
     "1.7.6": [
       "Photo scans pick the right item more often: the game's ⊕-style o no longer throws off names like Toothrow, and stat lines such as \"+1 to Strength\" are no longer mistaken for the Strength runeword.",
       "The scan details also show how long finding the tooltip and reading it took.",
