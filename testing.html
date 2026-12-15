@@ -26,9 +26,9 @@
 <main>
 <div class="progress"><span id="prog"></span><button type="button" id="reset">Clear ticks</button></div>
 <h1>Perfect Roll — Tester Checklist</h1>
-<p>Updated Nov 17, 2026 · Jim</p>
+<p>Updated Dec 15, 2026 · Jim</p>
 <h2>Before you start</h2>
-<p>Perfect Roll is a Diablo II: Resurrected gear tracker for Android. It keeps your characters, their gear and a shared stash, and suggests upgrades for your build. This is the closed test on Google Play, starting with version 1.5.0. Please work through the checks below and tell me anything that breaks, looks wrong or confuses you.</p>
+<p>Perfect Roll is a Diablo II: Resurrected gear tracker for Android. It tracks your dungeon runs and drops, keeps your characters, their gear and a stash per Mode, and suggests upgrades for your build. This is the closed test on Google Play, now at version 1.7.6. Please work through the checks below and tell me anything that breaks, looks wrong or confuses you.</p>
 <p><b>Please stay in the test for at least 14 days.</b> Google only lets me publish the app once at least 12 testers have stayed opted in for 14 days in a row, and it checks that the app is actually being used. Open it a few times a week, even briefly. Leaving the test and rejoining restarts your 14 days.</p>
 <p><b>Join the test and install (Android only)</b></p>
 <p>Use the <b>same Google account</b> for every step: the one signed in to the Play Store on your phone.</p>
@@ -40,12 +40,12 @@
 </ol>
 <p><b>Google Play says "Item not found" or the opt-in page has no Become a tester button?</b> Google doesn't see you as a tester yet. Check that you joined the group with the same account the Play Store uses (tap your profile picture in the Play Store to see or switch accounts). Joining can take a few minutes to go through, so wait a bit and open the opt-in link again.</p>
 <p><b>Stay in both.</b> Leaving the group or tapping <b>Leave the program</b> on the opt-in page takes you out of the test and restarts your 14 days.</p>
-<p>Updates arrive through Google Play like any other app.</p>
+<p>Updates arrive through Google Play like any other app. After an update, a <b>What's new</b> box lists the changes; you can open it again from the ⋯ menu.</p>
 <p><b>There's also a web version</b> at <a href="https://jlyle.github.io/D2r-gear/">jlyle.github.io/D2r-gear/</a>. It runs in any browser, on a computer or an iPhone, and has the same features. Bug reports from it are welcome, but only the Android app from Google Play counts toward Google's 14-day test. The web version and the app keep separate data.</p>
 <p><b>Want the same account on your phone and in the web version?</b></p>
 <ol>
 <li>Where the account is now, open the ⋯ menu and tap <b>Export account backup</b>.</li>
-<li>Put the backup file somewhere the other device can reach, such as Google Drive, OneDrive or an email to yourself.</li>
+<li>Put the backup file somewhere the other device can reach. In the Android app, Export backup offers <b>Google Drive or another folder</b> directly; otherwise use OneDrive or an email to yourself.</li>
 <li>On the other device, open the file location and download the backup.</li>
 <li>In Perfect Roll there, use <b>Import account backup</b> on the sign-in screen, pick the file, and unlock it with the account's password.</li>
 </ol>
@@ -53,6 +53,24 @@
 <p><b>Had an earlier test copy (an .apk file)?</b> Export a backup first (⋯ menu → <b>Export account backup</b>), uninstall the old copy, install from Google Play, then import the backup. Android won't install the Play version over the old copy, and uninstalling erases anything that isn't backed up.</p>
 <p>Your data stays on your phone only. Nothing is sent to me unless you send a backup file yourself.</p>
 <p><b>The tip jar doesn't work in the beta.</b> Tapping it shows a popup with some text, but it goes nowhere. That's expected, so no need to report it.</p>
+<h2>Runs (dungeon run tracker)</h2>
+<p>The <b>Runs</b> tab is first. It times your runs (Baal, Mephisto, Countess, Cows…) and logs the drops you care about: uniques, sets, essences, Uber keys and Colossal Ancients statues.</p>
+<ul class="checks">
+<li><label><input type="checkbox" data-k="c50"> <span>Pick a run type and tap <b>Start</b>. The timer runs, and the bar at the bottom of the screen has big <b>End</b> / <b>Next run</b> buttons.</span></label></li>
+<li><label><input type="checkbox" data-k="c51"> <span><b>Add drop</b>: type part of an item name (e.g. "shako" or "griffon") and pick it from the list. It shows under <b>Drops this run</b>.</span></label></li>
+<li><label><input type="checkbox" data-k="c52"> <span>Add a drop from a photo with 📷: point at the item's tooltip in the game. The item is recognized.</span></label></li>
+<li><label><input type="checkbox" data-k="c53"> <span><b>Pause</b> a run, wait, and resume. The paused time isn't counted in the run's time.</span></label></li>
+<li><label><input type="checkbox" data-k="c54"> <span>Tap <b>Next run</b>. The run ends and the next one starts with its number one higher. <b>Stats</b> shows your average and fastest time, drops per hour (after 10 minutes of runs) and, with more than one run type, <b>Best run types for drops</b>.</span></label></li>
+<li><label><input type="checkbox" data-k="c55"> <span>Open <b>Add drop / notes / edit run</b> on a finished run: add a note, a tag (Died, Chickened, Bad game, Lag, Interrupted) and fix its start or end time.</span></label></li>
+<li><label><input type="checkbox" data-k="c56"> <span><b>✕ Discard</b> a run or remove a drop. An <b>Undo</b> bar appears; tap it and the run or drop comes back.</span></label></li>
+<li><label><input type="checkbox" data-k="c57"> <span>On a drop, tap <b>→ Stash</b>. The item shows up in your stash.</span></label></li>
+<li><label><input type="checkbox" data-k="c58"> <span>Turn on <b>Keep the screen on during runs</b>. The phone doesn't go dark while a run is going.</span></label></li>
+<li><label><input type="checkbox" data-k="c59"> <span>Leave a run going much longer than usual. A <b>Still running?</b> warning offers to end it at the last drop, at your average time, or now, or to keep going.</span></label></li>
+<li><label><input type="checkbox" data-k="c60"> <span>Close the app in the middle of a run and reopen it. It opens on <b>Runs</b> and the run is still going.</span></label></li>
+<li><label><input type="checkbox" data-k="c61"> <span><b>Share session</b> shares a short summary of the session with another app (a text, Discord…), or copies it.</span></label></li>
+<li><label><input type="checkbox" data-k="c62"> <span><b>Export all runs (CSV)</b> and <b>Export drops (CSV)</b>. The file name includes the run type and number, the drops file lists the run # each drop came from, and it opens in a spreadsheet app. In the Android app you choose Google Drive (or any folder) or Downloads.</span></label></li>
+<li><label><input type="checkbox" data-k="c63"> <span><b>Clear runs…</b> asks you to confirm before removing all runs.</span></label></li>
+</ul>
 <h2>Accounts and sign-in</h2>
 <ul class="checks">
 <li><label><input type="checkbox" data-k="c1"> <span>Create an account with a name and password. You land on an empty screen that offers <b>+ New character</b>.</span></label></li>
@@ -72,6 +90,7 @@
 <li><label><input type="checkbox" data-k="c8"> <span><b>Gear</b> tab: fill each slot with an item you actually wear. The item list is easy to search and the right items appear for each slot.</span></label></li>
 <li><label><input type="checkbox" data-k="c9"> <span><b>Mercenary</b> tab: pick your merc's type (Act 1, 2, 3 or 5) and its aura or element, set its level, then add its gear. Only weapons that merc can use are listed, and an Act 3 merc gets a shield slot.</span></label></li>
 <li><label><input type="checkbox" data-k="c10"> <span><b>Charms</b> tab: add your charms. The cell count goes up as you add them.</span></label></li>
+<li><label><input type="checkbox" data-k="c64"> <span>Gear tab: the <b>Off-hand swap</b> slot takes a shield or other off-hand for your weapon swap.</span></label></li>
 <li><label><input type="checkbox" data-k="c11"> <span>Add a second character and switch between them with the picker at the top. Each keeps its own gear.</span></label></li>
 <li><label><input type="checkbox" data-k="c12"> <span>Rename a character by editing its name; the picker at the top updates. Delete one with <b>Delete character</b> in the ⋯ menu.</span></label></li>
 </ul>
@@ -85,39 +104,46 @@
 <li><label><input type="checkbox" data-k="c17"> <span>Tap the Location box on another item. Your 5 most recently used locations are listed; tap one to use it.</span></label></li>
 <li><label><input type="checkbox" data-k="c18"> <span>Type part of a location, such as "stash". The list narrows to the 5 most recent that match (for example Shared stash 4, 3, 2, 1).</span></label></li>
 <li><label><input type="checkbox" data-k="c19"> <span>Type a mule's name in <b>Find in your stash</b>. Only the items on that mule show.</span></label></li>
+<li><label><input type="checkbox" data-k="c65"> <span>The stash list shows <b>Newest first</b>. Switch to <b>By type</b> and back.</span></label></li>
 <li><label><input type="checkbox" data-k="c20"> <span>Tap <b>Equip</b> on a stash item. It moves onto the character, and whatever was worn goes back into the stash.</span></label></li>
 <li><label><input type="checkbox" data-k="c21"> <span>Add a runeword base: Gear type <b>Base (for runewords)</b>, pick one (e.g. Monarch), set sockets and Ethereal. It lists the runewords that fit, with ✓ where you already have the runes.</span></label></li>
 <li><label><input type="checkbox" data-k="c22"> <span>Use <b>Not in the list? Add a custom item</b> to add something the list doesn't have.</span></label></li>
 <li><label><input type="checkbox" data-k="c23"> <span>Remove an item with ✕.</span></label></li>
+<li><label><input type="checkbox" data-k="c66"> <span><b>Clear stash…</b> asks you to confirm before emptying the stash.</span></label></li>
 <li><label><input type="checkbox" data-k="c48"> <span>Put two characters in different Modes (for example Softcore and SC Ladder). Add an item with one, then switch to the other. The item isn't there, and the stash heading shows which Mode's stash you're in.</span></label></li>
 <li><label><input type="checkbox" data-k="c49"> <span>On a stash item, use <b>Move to</b> to send it to another Mode's stash. It disappears here and shows up for a character in that Mode.</span></label></li>
 </ul>
 <h2>Photos, planning tabs and upgrades</h2>
 <p><b>Reading stats from a photo.</b> Point your phone at an item tooltip in the game, straight on, with the whole box in frame. The photo is read on your phone and not kept.</p>
 <ul class="checks">
-<li><label><input type="checkbox" data-k="c24"> <span>Use <b>📷 Take photo of gear</b> at the top. The item and its stats are recognized.</span></label></li>
+<li><label><input type="checkbox" data-k="c24"> <span>Use <b>📷 Take photo of gear</b> at the top. The item and its stats are recognized. A scan should take a few seconds. Under <b>Text read from photo</b> you can see how long it took and what was read; if a scan is slow or picks the wrong item, send me the photo and that line.</span></label></li>
 <li><label><input type="checkbox" data-k="c25"> <span>On an item you own, use <b>📷 Scan stats</b> and <b>🖼 From gallery</b>. The <b>Actual stats</b> fill in. Note any stat that was misread, and what it should have said.</span></label></li>
 <li><label><input type="checkbox" data-k="c26"> <span>Use <b>✎ Type stats</b> to correct a stat by hand.</span></label></li>
 <li><label><input type="checkbox" data-k="c27"> <span>On a helm, armor, shield or weapon that isn't a runeword, open <b>Sockets</b>, set how many it has, and pick what's in each (a rune, a gem or a jewel). The bonus it shows matches the game (a Ruby is life in a helm but fire resist in a shield).</span></label></li>
 </ul>
 <p><b>Planning tabs</b></p>
 <ul class="checks">
-<li><label><input type="checkbox" data-k="c28"> <span><b>Runewords</b>: with runes in your stash, it lists what you can make and what you're one or two runes away from, and whether a fitting base is in your stash.</span></label></li>
+<li><label><input type="checkbox" data-k="c28"> <span><b>Runewords</b>: with runes in your stash, it lists what you can make and what you're one or two runes away from. <b>Ready to make</b> only lists runewords whose base is also in your stash.</span></label></li>
 <li><label><input type="checkbox" data-k="c29"> <span><b>Runewords → Plan a runeword</b>: type a runeword you want (Enigma, HotO…). It shows the runes you hold, the cube steps to make missing ones, and what's left to find.</span></label></li>
+<li><label><input type="checkbox" data-k="c67"> <span><b>Runewords → Runewords by rune</b>: tap a rune. It lists every runeword that uses it, grouped by whether you can make it now or are close.</span></label></li>
+<li><label><input type="checkbox" data-k="c68"> <span>Tap a runeword's name. A box shows its runes, the bases it fits and its stats.</span></label></li>
+<li><label><input type="checkbox" data-k="c69"> <span><b>Cube a rune</b>: pick a rune you want. It shows the runes and gem the Horadric Cube needs to make it.</span></label></li>
 <li><label><input type="checkbox" data-k="c30"> <span><b>Gems &amp; Cube</b>: with gems and runes in your stash, it shows the cube upgrades you can do. Try the <b>Rune upgrade checker</b> with a rune you'd like to make.</span></label></li>
+<li><label><input type="checkbox" data-k="c70"> <span><b>Gems &amp; Cube → Crafting recipes</b>: pick Blood, Caster, Hit Power or Safety. Each item type lists what goes in the cube (the magic base, a rune, a jewel and a perfect gem) and the mods it gets.</span></label></li>
 <li><label><input type="checkbox" data-k="c31"> <span><b>Skills</b>: shows a skill plan for your character's build and level. On a leveling build it shows the order to take skills as you level, with the level each one unlocks.</span></label></li>
 <li><label><input type="checkbox" data-k="c32"> <span><b>Upgrades</b>: stash items that beat your current gear show first, with their 📍 location. Below are suggestions per slot, with Traderie links for items you don't have.</span></label></li>
 <li><label><input type="checkbox" data-k="c33"> <span><b>Upgrades → Stats &amp; resists</b>: set your difficulty and Anya scrolls. Compare the resists with your character screen in the game, and tell me how far off they are.</span></label></li>
 <li><label><input type="checkbox" data-k="c34"> <span><b>Upgrades → breakpoints</b>: FHR (and FCR for casters, attack speed for melee) shows your frames and how much more you need for the next breakpoint.</span></label></li>
-<li><label><input type="checkbox" data-k="c35"> <span>Open a Traderie link. It opens the right item on Traderie.</span></label></li>
+<li><label><input type="checkbox" data-k="c35"> <span>Open a Traderie link. It opens the right item on Traderie, filtered to your character's Mode (ladder or non-ladder, softcore or hardcore).</span></label></li>
 </ul>
 <h2>Backup and restore</h2>
-<p>This matters most: it's how you keep your data when you move to the Play Store version.</p>
+<p>This matters most: your data lives only on your device, so a backup is the only copy if the phone is lost or reset.</p>
 <ul class="checks">
-<li><label><input type="checkbox" data-k="c36"> <span>Use <b>Export account backup</b> in the ⋯ menu. The app confirms the file name it saved to Downloads/perfect-roll-backup, which ends with the date and app version (e.g. <code>perfect-roll-Ladder-2026-11-03-v1.5.0.json</code>).</span></label></li>
-<li><label><input type="checkbox" data-k="c37"> <span>Find that file in your phone's Files app, in Downloads → perfect-roll-backup.</span></label></li>
+<li><label><input type="checkbox" data-k="c36"> <span>Use <b>Export account backup</b> in the ⋯ menu. In the Android app, choose <b>Google Drive or another folder</b> or <b>Downloads/perfect-roll-backup</b>. The file name ends with the date and app version (e.g. <code>perfect-roll-Ladder-2026-12-15-v1.7.6.json</code>).</span></label></li>
+<li><label><input type="checkbox" data-k="c37"> <span>Find that file where you saved it: in Google Drive, or in your phone's Files app under Downloads → perfect-roll-backup.</span></label></li>
 <li><label><input type="checkbox" data-k="c38"> <span>Lock the app, then use <b>Import account backup</b> on the sign-in screen and pick the file. Your characters, gear, stash and locations all come back.</span></label></li>
 <li><label><input type="checkbox" data-k="c39"> <span>Import a backup of an account that's already on the phone. It's added as a separate copy (e.g. "Ladder (2)") and never overwrites the original; delete whichever copy you don't need.</span></label></li>
+<li><label><input type="checkbox" data-k="c71"> <span>Go a few days without a backup. A reminder banner appears. In the Android app, a backup is also saved automatically to Downloads/perfect-roll-backup.</span></label></li>
 </ul>
 <p>Export a backup regularly. Your characters exist only on your phone, so a backup is the only copy if the phone is lost or reset.</p>
 <h2>General and reporting problems</h2>
@@ -128,7 +154,7 @@
 <li><label><input type="checkbox" data-k="c43"> <span>Leave the app, use another app for a while, and come back. Nothing you typed is lost.</span></label></li>
 <li><label><input type="checkbox" data-k="c44"> <span>Anything that felt slow, confusing or missing.</span></label></li>
 </ul>
-<p><b>How to report a problem.</b> Reply to the Reddit post where you found the test (if you know me, a text or email works too). Include:</p>
+<p><b>How to report a problem.</b> Use <b>Send feedback</b> in the ⋯ menu (it opens a GitHub issue; you need a free GitHub account), or reply to the Reddit post where you found the test. If you know me, a text or email works too. Include:</p>
 <ol>
 <li>Your phone model and Android version (Settings → About phone).</li>
 <li>What you did, step by step.</li>
