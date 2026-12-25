@@ -2711,10 +2711,17 @@
       const readers = worker[0] === worker[1] ? 1 : 2;
       let text = "", how = box ? "tooltip" : "whole photo (no tooltip found)";
       if (box) {
-        text = await readPixels(worker, drawRegion(bmp, box, 1000, 2));
-        if (accept && !accept(text)) { text = ""; how = "tooltip, then whole photo"; }
+        const crop = drawRegion(bmp, box, 1000, 2);
+        if (glareShare(crop) > 0.25) {
+          how = "whole photo (glare on the tooltip)"; // glare hides part of the box, so the crop would cut lines off
+        } else {
+          text = await readPixels(worker, crop);
+          if (accept && !accept(text)) { text = ""; how = "tooltip, then whole photo"; }
+        }
       }
-      if (!text) text = await readPixels(worker, drawRegion(bmp, null, 2000, 1));
+      // Whole photo: one glare-proof reading plus the plain one, which together cope with
+      // reflections and busy backgrounds.
+      if (!text) text = await readPixels(worker, drawRegion(bmp, null, 1600, 1), ["glare", undefined]);
       lastScanHow = `${how} · ${bmp.width}×${bmp.height} photo · ${readers} reader${readers > 1 ? "s" : ""} · finding ${findSecs.toFixed(1)} s, reading ${((performance.now() - tf) / 1000 - findSecs).toFixed(1)} s · engine ${engineVersion()}`;
       return text;
     } finally {
@@ -2723,9 +2730,9 @@
     }
   }
   // Two readings, side by side when there are two readers (see prepImage).
-  async function readPixels(worker, src) {
+  async function readPixels(worker, src, modes = [undefined, "text"]) {
     const [wa, wb] = worker;
-    const ia = prepImage(src), ib = prepImage(src, "text");
+    const ia = prepImage(src, modes[0]), ib = prepImage(src, modes[1]);
     const [a, b] = wa === wb
       ? [await wa.recognize(ia), await wb.recognize(ib)]
       : await Promise.all([wa.recognize(ia), wb.recognize(ib)]);
@@ -2822,6 +2829,22 @@
       ctx.putImageData(img, 0, 0);
       return cv;
     }
+    if (mode === "glare") {
+      // Glare-proof: subtract the local background so text stands out even where a lamp or window
+      // reflection washes the tooltip out. Background = an "opening" of the brightest channel,
+      // worked out at quarter size (fast), which removes thin text strokes but keeps glare.
+      const n = w * h, L = new Uint8Array(n);
+      for (let i = 0, j = 0; i < n; i++, j += 4) L[i] = Math.max(d[j], d[j + 1], d[j + 2]);
+      const bg = glareBackground(L, w, h);
+      const t = new Uint8Array(n), hist = new Uint32Array(256);
+      for (let i = 0; i < n; i++) { const v = Math.max(0, L[i] - bg[i]); t[i] = v; hist[v]++; }
+      let hi = 255, acc = 0;                      // stretch so the 99.5th percentile is full contrast
+      for (let v = 255; v > 0; v--) { acc += hist[v]; if (acc > n * 0.005) { hi = v; break; } }
+      const k = 255 / Math.max(1, hi);
+      for (let i = 0, j = 0; i < n; i++, j += 4) d[j] = d[j + 1] = d[j + 2] = 255 - Math.min(255, t[i] * k);
+      ctx.putImageData(img, 0, 0);
+      return cv;
+    }
     // Brightest channel, so blue magic-property text stays as strong as white and gold text.
     for (let i = 0; i < d.length; i += 4) {
       const g = Math.max(d[i], d[i + 1], d[i + 2]);
@@ -2830,6 +2853,43 @@
     }
     ctx.putImageData(img, 0, 0);
     return cv;
+  }
+
+  // Local background brightness of a w×h luminance image (see prepImage "glare").
+  function glareBackground(L, w, h) {
+    const w4 = Math.max(1, w >> 2), h4 = Math.max(1, h >> 2);
+    let sm = new Uint8Array(w4 * h4).fill(255);
+    for (let y = 0; y < h4 * 4 && y < h; y++) for (let x = 0; x < w4 * 4 && x < w; x++) {
+      const c = (y >> 2) * w4 + (x >> 2), v = L[y * w + x];
+      if (v < sm[c]) sm[c] = v;
+    }
+    const r = Math.max(1, Math.ceil(Math.max(9, Math.round(Math.max(w, h) / 75)) / 8));
+    const pass = (a, horiz, isMin) => {
+      const o = new Uint8Array(a.length);
+      for (let y = 0; y < h4; y++) for (let x = 0; x < w4; x++) {
+        let v = isMin ? 255 : 0;
+        for (let k = -r; k <= r; k++) {
+          const xx = horiz ? x + k : x, yy = horiz ? y : y + k;
+          if (xx < 0 || yy < 0 || xx >= w4 || yy >= h4) continue;
+          const t = a[yy * w4 + xx];
+          v = isMin ? (t < v ? t : v) : (t > v ? t : v);
+        }
+        o[y * w4 + x] = v;
+      }
+      return o;
+    };
+    sm = pass(pass(pass(pass(sm, true, true), false, true), true, false), false, false);
+    const bg = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) bg[y * w + x] = sm[Math.min(h4 - 1, y >> 2) * w4 + Math.min(w4 - 1, x >> 2)];
+    return bg;
+  }
+  // Share of an image whose local background is bright: glare across the tooltip.
+  function glareShare(src) {
+    const { width: w, height: h, data: d } = src, n = w * h, L = new Uint8Array(n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) L[i] = Math.max(d[j], d[j + 1], d[j + 2]);
+    const bg = glareBackground(L, w, h);
+    let c = 0; for (let i = 0; i < n; i++) if (bg[i] > 110) c++;
+    return c / n;
   }
 
   const norm = (s) => s.toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -3091,7 +3151,7 @@
       const worker = await getWorker(progress);
       for (let i = 0; i < files.length; i++) {
         progress(`Reading photo ${i + 1} of ${files.length}…`);
-        const text = await readPhoto(worker, files[i], (t) => matchItems(t).length > 0);
+        const text = await readPhoto(worker, files[i], (t) => matchItems(t).some((x) => !x.guess && x.score >= 0.8));
         status.hidden = true;
         const res = await reviewDialog(c, files[i], text, matchItems(text), i, files.length);
         if (res === "stop") break;
@@ -3117,6 +3177,9 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.8": [
+      "Photo scans cope with glare: when a lamp or window reflection washes out part of the tooltip, the app now reads the whole photo with a glare-proof pass instead of returning garbled lines.",
+    ],
     "1.7.7": [
       "Photo scans of runewords pick the runeword (e.g. Phoenix) instead of its base (Monarch), even when a letter of the rune line is misread.",
     ],
