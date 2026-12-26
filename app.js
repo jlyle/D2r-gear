@@ -635,6 +635,7 @@
     ["Essences", (it) => /^(Twisted|Charged|Burning|Festering) Essence of /.test(it.name)],
     ["Keys", (it) => /^Key of (Terror|Hate|Destruction)$/.test(it.name)],
     ["Statues", (it) => ["Talic's Anguish", "Korlic's Pain", "Madawc's Ire", "Bul-Kathos' Nightmare", "Worusk's End"].includes(it.name)],
+    ["Worldstone Shards", (it) => it.name === "Worldstone Shard"],
     ["Base items", (it) => it.type === "base"],
   ];
   const DROP_OK = (it) => !it.custom && DROP_GROUPS.some(([, f]) => f(it));
@@ -645,7 +646,7 @@
   }
   function wireDropBox(box, onAdd) {
     const inp = $(".isearch-in", box), res = $(".isearch-res", box), tog = $(".drop-open", box);
-    const row = (it) => `<li><button type="button" data-name="${esc(it.name)}">${itemIcon(it)}<span><span class="n-${it.type}">${esc(it.name)}</span><small>${esc(it.type === "misc" ? DROP_GROUPS.find(([, f]) => f(it))[0].replace(/s$/, "") : it.type === "rune" ? "Rune" : it.type === "gem" ? "Gem" : it.type === "base" ? ["Base", String(it.stats || "").split(",")[0]].filter(Boolean).join(" · ") : [TYPE_LABEL[it.type], it.set ? it.set : it.base || SLOT_NAME[it.slot]].filter(Boolean).join(" · "))}</small></span></button></li>`;
+    const row = (it) => `<li><button type="button" data-name="${esc(it.name)}">${itemIcon(it)}<span><span class="n-${it.type}">${esc(it.name)}</span><small>${esc(it.type === "misc" ? (it.name === "Worldstone Shard" ? "Crafting material" : DROP_GROUPS.find(([, f]) => f(it))[0].replace(/s$/, "")) : it.type === "rune" ? "Rune" : it.type === "gem" ? "Gem" : it.type === "base" ? ["Base", String(it.stats || "").split(",")[0]].filter(Boolean).join(" · ") : [TYPE_LABEL[it.type], it.set ? it.set : it.base || SLOT_NAME[it.slot]].filter(Boolean).join(" · "))}</small></span></button></li>`;
     const close = () => { res.hidden = true; };
     const show = () => {
       const q = inp.value.trim();
@@ -718,7 +719,7 @@
       ${cands.length ? `<div class="field"><span>Best match${cands.length > 1 ? "es" : ""}</span><div class="cands">
         ${cands.map((x, i) => `<label class="cand"><input type="radio" name="dcand" value="${esc(x.it.name)}" ${i === 0 ? "checked" : ""}> ${itemLine(x.it)} <span class="runes">${Math.round(Math.min(1, x.score) * 100)}% match</span></label>`).join("")}
         <label class="cand"><input type="radio" name="dcand" value=""> Something else…</label></div></div>`
-        : `<p class="err">Couldn't read a unique, set item, essence, key or statue name. Pick it below; a closer, straight-on photo usually helps.</p>`}
+        : `<p class="err">Couldn't read the item's name. Pick it below; a closer, straight-on photo usually helps.</p>`}
       <div id="dOther" ${cands.length ? "hidden" : ""}>${dropBoxHTML("photo", "Pick the drop…")}<p class="notes" id="dPicked"></p></div>
       <label class="check"><input type="checkbox" id="dStash" checked> Also put it in the shared stash, with the stats read from the photo</label>
       <details class="raw"><summary>Text read from photo (${lastScanSecs.toFixed(1)} s)</summary><p class="notes">Read: ${esc(lastScanHow)}</p><pre>${esc(text.trim()) || "(nothing)"}</pre></details>
@@ -3180,6 +3181,9 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.11": [
+      "<b>Runs</b>: Worldstone Shards can now be logged as drops, from the list or from a photo.",
+    ],
     "1.7.10": [
       "<b>Runs</b>: gems can now be logged as drops too, from the list or from a photo.",
     ],
