@@ -624,25 +624,27 @@
     };
   }
 
-  // Drops: a name drop-down of every unique and set item. Tap to open the full list (A–Z,
+  // Drops: a name drop-down of uniques, sets, runes, bases and the other items worth logging. Tap to open the full list (A–Z,
   // uniques then sets) or type to narrow it; nicknames work ("shako" → Harlequin Crest).
   // Groups in the drop list, in order. Misc groups are fixed item lists from data.js.
   const DROP_GROUPS = [
     ["Uniques", (it) => it.type === "unique"],
     ["Set items", (it) => it.type === "set"],
+    ["Runes", (it) => it.type === "rune"],
     ["Essences", (it) => /^(Twisted|Charged|Burning|Festering) Essence of /.test(it.name)],
     ["Keys", (it) => /^Key of (Terror|Hate|Destruction)$/.test(it.name)],
     ["Statues", (it) => ["Talic's Anguish", "Korlic's Pain", "Madawc's Ire", "Bul-Kathos' Nightmare", "Worusk's End"].includes(it.name)],
+    ["Base items", (it) => it.type === "base"],
   ];
   const DROP_OK = (it) => !it.custom && DROP_GROUPS.some(([, f]) => f(it));
-  const DROP_ALL = () => DROP_GROUPS.map(([label, f]) => [label, ITEMS.filter((it) => !it.custom && f(it)).sort((a, z) => (/^(Uniques|Set items)$/.test(label) ? a.name.localeCompare(z.name) : 0))]); // misc groups keep game order
-  function dropBoxHTML(runId, placeholder = "Pick a drop: unique, set, essence, key, statue…") {
+  const DROP_ALL = () => DROP_GROUPS.map(([label, f]) => [label, ITEMS.filter((it) => !it.custom && f(it)).sort((a, z) => (/^(Uniques|Set items|Base items)$/.test(label) ? a.name.localeCompare(z.name) : 0))]); // misc groups keep game order
+  function dropBoxHTML(runId, placeholder = "Pick a drop: unique, set, rune, base, essence, key…") {
     return `<div class="isearch drop-search" data-run="${runId}"><div class="drop-pick"><input type="search" class="isearch-in" placeholder="${esc(placeholder)}" autocomplete="off" enterkeyhint="done" aria-label="Drop name"><button type="button" class="drop-open" aria-label="Show all items">▾</button>
       <label class="drop-cam" title="Take a photo of the item's tooltip" aria-label="Add drop from a photo">📷<input type="file" class="drop-photo" data-run="${runId}" accept="image/*" capture="environment" hidden></label></div><ul class="isearch-res" hidden></ul></div>`;
   }
   function wireDropBox(box, onAdd) {
     const inp = $(".isearch-in", box), res = $(".isearch-res", box), tog = $(".drop-open", box);
-    const row = (it) => `<li><button type="button" data-name="${esc(it.name)}">${itemIcon(it)}<span><span class="n-${it.type}">${esc(it.name)}</span><small>${esc(it.type === "misc" ? DROP_GROUPS.find(([, f]) => f(it))[0].replace(/s$/, "") : [TYPE_LABEL[it.type], it.set ? it.set : it.base || SLOT_NAME[it.slot]].filter(Boolean).join(" · "))}</small></span></button></li>`;
+    const row = (it) => `<li><button type="button" data-name="${esc(it.name)}">${itemIcon(it)}<span><span class="n-${it.type}">${esc(it.name)}</span><small>${esc(it.type === "misc" ? DROP_GROUPS.find(([, f]) => f(it))[0].replace(/s$/, "") : it.type === "rune" ? "Rune" : it.type === "base" ? ["Base", String(it.stats || "").split(",")[0]].filter(Boolean).join(" · ") : [TYPE_LABEL[it.type], it.set ? it.set : it.base || SLOT_NAME[it.slot]].filter(Boolean).join(" · "))}</small></span></button></li>`;
     const close = () => { res.hidden = true; };
     const show = () => {
       const q = inp.value.trim();
@@ -3177,6 +3179,9 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.9": [
+      "<b>Runs</b>: runes and base items can now be logged as drops (picked from the list or from a photo), next to uniques, sets, essences, keys and statues. Bases keep their Eth and socket options.",
+    ],
     "1.7.8": [
       "Photo scans cope with glare: when a lamp or window reflection washes out part of the tooltip, the app now reads the whole photo with a glare-proof pass instead of returning garbled lines.",
     ],
