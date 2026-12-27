@@ -3229,6 +3229,9 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.13": [
+      "Perfect Roll is now completely free: the tip jar has been removed, and the app no longer uses Google Play purchases.",
+    ],
     "1.7.12": [
       "Gear, merc and stash items show <b>Upgradeable</b> in green under their picture when a unique or set item can be cubed to its exceptional or elite version. Tap it for the runes and gem.",
     ],
