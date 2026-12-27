@@ -1379,39 +1379,29 @@
 
   // Original line icons per item class (icons.js), tinted by item rarity.
   // Horadric Cube tier upgrades: a unique or set item on a normal or exceptional base can be
-  // cubed up a tier (same item, better base). Gloves, belts and boots aren't in ITEM_BASES
-  // (they can't take sockets), so their tiers are listed here.
-  const MINOR_TIERS = [
-    ["Leather Gloves", "Demonhide Gloves", "Bramble Mitts"], ["Heavy Gloves", "Sharkskin Gloves", "Vampirebone Gloves"],
-    ["Chain Gloves", "Heavy Bracers", "Vambraces"], ["Light Gauntlets", "Battle Gauntlets", "Crusader Gauntlets"],
-    ["Gauntlets", "War Gauntlets", "Ogre Gauntlets"],
-    ["Sash", "Demonhide Sash", "Spiderweb Sash"], ["Light Belt", "Sharkskin Belt", "Vampirefang Belt"],
-    ["Belt", "Mesh Belt", "Mithril Coil"], ["Heavy Belt", "Battle Belt", "Troll Belt"], ["Plated Belt", "War Belt", "Colossus Girdle"],
-    ["Boots", "Demonhide Boots", "Wyrmhide Boots"], ["Heavy Boots", "Sharkskin Boots", "Scarabshell Boots"],
-    ["Chain Boots", "Mesh Boots", "Boneweave Boots"], ["Light Plated Boots", "Battle Boots", "Mirrored Boots"],
-    ["Greaves", "War Boots", "Myrmidon Greaves"],
-  ];
-  const MINOR_TIER = new Map(MINOR_TIERS.flatMap((row) => row.map((n, i) => [n, "nxe"[i]])));
-  // Throwing weapons can't take sockets either.
-  for (const [n, t] of Object.entries({ Francisca: "x", "Battle Dart": "x", "Balrog Spear": "x", "Ghost Glaive": "x", "Ceremonial Javelin": "x",
-    "Flying Axe": "e", "Winged Knife": "e", "Winged Axe": "e", "Winged Harpoon": "e", "Matriarchal Javelin": "e" })) MINOR_TIER.set(n, t);
+  // cubed up a tier (same item, better base). BASE_LADDERS: each base's normal, exceptional and
+  // elite versions, from the game's item data (blizzhackers/d2data, MIT).
+  const BASE_LADDERS = [["Ancient Armor","Ornate Armor","Sacred Armor"],["Jawbone Cap","Jawbone Visor","Carnage Helm"],["Fanged Helm","Lion Helm","Fury Visor"],["Horned Helm","Rage Mask","Destroyer Helm"],["Assault Helmet","Savage Helmet","Conqueror Crown"],["Avenger Guard","Slayer Guard","Guardian Crown"],["Bone Helm","Grim Helm","Bone Visage"],["Breast Plate","Cuirass","Great Hauberk"],["Bone Shield","Grim Shield","Troll Nest"],["Buckler","Defender","Heater"],["Cap","War Hat","Shako"],["Chain Mail","Mesh Armor","Boneweave"],["Circlet","Tiara","Diadem"],["Coronet","Tiara","Diadem"],["Crown","Grand Crown","Corona"],["Wolf Head","Alpha Helm","Blood Spirit"],["Hawk Helm","Griffon Headress","Sun Spirit"],["Antlers","Hunter's Guise","Earth Spirit"],["Falcon Mask","Sacred Feathers","Sky Spirit"],["Spirit Mask","Totemic Mask","Dream Spirit"],["Full Helm","Basinet","Giant Conch"],["Field Plate","Sharktooth Armor","Kraken Shell"],["Full Plate Mail","Chaos Armor","Shadow Plate"],["Great Helm","Winged Helm","Spired Helm"],["Gothic Plate","Embossed Plate","Lacquered Plate"],["Gothic Shield","Ancient Shield","Ward"],["Plated Belt","War Belt","Colossus Girdle"],["Greaves","War Boots","Myrmidon Greaves"],["Gauntlets","War Gauntlets","Ogre Gauntlets"],["Hard Leather Armor","Demonhide Armor","Scarab Husk"],["Helm","Casque","Armet"],["Kite Shield","Dragon Shield","Monarch"],["Sash","Demonhide Sash","Spiderweb Sash"],["Boots","Demonhide Boots","Wyrmhide Boots"],["Leather Armor","Serpentskin Armor","Wyrmhide"],["Leather Gloves","Demonhide Gloves","Bramble Mitts"],["Large Shield","Scutum","Hyperion"],["Light Plate","Mage Plate","Archon Plate"],["Belt","Mesh Belt","Mithril Coil"],["Chain Boots","Mesh Boots","Boneweave Boots"],["Chain Gloves","Heavy Bracers","Vambraces"],["Mask","Death Mask","Demonhead"],["Preserved Head","Mummified Trophy","Minion Skull"],["Zombie Head","Fetish Trophy","Hellspawn Skull"],["Unraveller Head","Sexton Trophy","Overseer Skull"],["Gargoyle Head","Cantor Trophy","Succubus Skull"],["Demon Head","Heirophant Trophy","Bloodlord Skull"],["Targe","Akaran Targe","Sacred Targe"],["Rondache","Akaran Rondache","Sacred Rondache"],["Heraldic Shield","Protector Shield","Ancient Shield"],["Aerin Shield","Gilded Shield","Zakarum Shield"],["Crown Shield","Royal Shield","Vortex Shield"],["Plate Mail","Templar Coat","Hellforge Plate"],["Quilted Armor","Ghost Armor","Dusk Shroud"],["Ring Mail","Linked Mail","Diamond Mail"],["Scale Mail","Tigulated Mail","Loricated Mail"],["Skull Cap","Sallet","Hydraskull"],["Small Shield","Round Shield","Luna"],["Spiked Shield","Barbed Shield","Blade Barrier"],["Splint Mail","Russet Armor","Balrog Skin"],["Studded Leather","Trellised Armor","Wire Fleece"],["Heavy Belt","Battle Belt","Troll Belt"],["Light Plated Boots","Battle Boots","Mirrored Boots"],["Light Gauntlets","Battle Gauntlets","Crusader Gauntlets"],["Tower Shield","Pavise","Aegis"],["Heavy Boots","Sharkskin Boots","Scarabshell Boots"],["Light Belt","Sharkskin Belt","Vampirefang Belt"],["Heavy Gloves","Sharkskin Gloves","Vampirebone Gloves"],["Old Book","Burnt Text","Forgotten Volume"],["Tome","Dark Tome","Occult Tome"],["Codex","Dark Codex","Occult Codex"],["Compendium","Possessed Compendium","Blasphemous Compendium"],["Grimoire","Possessed Grimoire","Blasphemous Grimoire"],["Double Axe","Twin Axe","Ettin Axe"],["Two-Handed Sword","Espandon","Legend Sword"],["Battle Staff","Gothic Staff","Shillelagh"],["Composite Bow","Double Bow","Great Bow"],["Gnarled Staff","Cedar Staff","Elder Staff"],["Hunter's Bow","Razor Bow","Blade Bow"],["Heavy Crossbow","Ballista","Colossus Crossbow"],["Long Battle Bow","Long Siege Bow","Crusader Bow"],["Long Bow","Cedar Bow","Shadow Bow"],["Long Staff","Quarterstaff","Stalagmite"],["Long War Bow","Gothic Bow","Hydra Bow"],["Light Crossbow","Arbalest","Pellet Bow"],["Crossbow","Siege Crossbow","Gorgon Crossbow"],["Repeating Crossbow","Chu-Ko-Nu","Demon Crossbow"],["Short Battle Bow","Short Siege Bow","Diamond Bow"],["Short Bow","Edge Bow","Spider Bow"],["Short Staff","Jo Staff","Walking Stick"],["Short War Bow","Rune Bow","Ward Bow"],["War Staff","Rune Staff","Archon Staff"],["Katar","Quhab","Suwayyah"],["Axe","Cleaver","Small Crescent"],["Bastard Sword","Gothic Sword","Champion Sword"],["Balanced Axe","Hurlbat","Winged Axe"],["Broad Axe","Bearded Axe","Silver-edged Axe"],["Balanced Knife","War Dart","Winged Knife"],["Blade","Stilleto","Legend Spike"],["Brandistock","War Fork","Mancatcher"],["Broad Sword","Battle Sword","Conquest Sword"],["Battle Axe","Tabar","Decapitator"],["Bone Wand","Tomb Wand","Lich Wand"],["Club","Cudgel","Truncheon"],["Claymore","Dacian Falx","Highland Blade"],["Crystal Sword","Dimensional Blade","Phase Blade"],["Cestus","Hand Scythe","Battle Cestus"],["Dagger","Poignard","Bone Knife"],["Dirk","Rondel","Mithral Point"],["Flamberge","Zweihander","Colossal Sword"],["Falchion","Tulwar","Hydra Edge"],["Flail","Knout","Scourge"],["Great Axe","Gothic Axe","Champion Axe"],["Great Sword","Executioner Sword","Colossus Blade"],["Giant Axe","Ancient Axe","Glorious Axe"],["Glaive","Spiculum","Ghost Glaive"],["Great Maul","Martel de Fer","Thunder Maul"],["Giant Sword","Tusk Sword","Balrog Blade"],["Grim Wand","Grave Wand","Unearthed Wand"],["Halberd","Bec-de-Corbin","Great Poleaxe"],["Hand Axe","Hatchet","Tomahawk"],["Javelin","War Javelin","Hyperion Javelin"],["Kriss","Cinquedeas","Fanged Knife"],["Large Axe","Military Axe","Feral Axe"],["Long Sword","Rune Sword","Cryptic Sword"],["Claws","Greater Claws","Feral Claws"],["Maul","War Club","Ogre Maul"],["Mace","Flanged Mace","Reinforced Mace"],["Military Pick","Crowbill","War Spike"],["Morning Star","Jagged Star","Devil Star"],["Bardiche","Lochaber Axe","Ogre Axe"],["Pike","Lance","War Pike"],["Poleaxe","Partizan","Cryptic Axe"],["Pilum","Great Pilum","Stygian Pilum"],["Scissors Katar","Scissors Quhab","Scissors Suwayyah"],["Grand Scepter","Holy Water Sprinkler","Seraph Rod"],["Short Spear","Simbilan","Balrog Spear"],["Scythe","Battle Scythe","Thresher"],["Saber","Shamshir","Elegant Blade"],["Scepter","Rune Scepter","Mighty Scepter"],["Scimitar","Cutlass","Ataghan"],["Spiked Club","Barbed Club","Tyrant Club"],["Spear","War Spear","Hyperion Spear"],["Short Sword","Gladius","Falcata"],["Spetum","Yari","Ghost Spear"],["Throwing Axe","Francisca","Flying Axe"],["Throwing Knife","Battle Dart","Flying Knife"],["Trident","Fuscina","Stygian Pike"],["Throwing Spear","Harpoon","Winged Harpoon"],["Blade Talons","Greater Talons","Runic Talons"],["Voulge","Bill","Colossus Voulge"],["War Axe","Naga","Berserker Axe"],["Wrist Blade","Wrist Spike","Wrist Sword"],["War Scythe","Grim Scythe","Giant Thresher"],["War Sword","Ancient Sword","Mythical Sword"],["War Hammer","Battle Hammer","Legendary Mallet"],["Wand","Burnt Wand","Polished Wand"],["War Scepter","Divine Scepter","Caduceus"],["Hatchet Hands","Fascia","War Fist"],["Yew Wand","Petrified Wand","Ghost Wand"],["Stag Bow","Ashwood Bow","Matriarchal Bow"],["Reflex Bow","Ceremonial Bow","Grand Matron Bow"],["Maiden Spear","Ceremonial Spear","Matriarchal Spear"],["Maiden Pike","Ceremonial Pike","Matriarchal Pike"],["Maiden Javelin","Ceremonial Javelin","Matriarchal Javelin"],["Eagle Orb","Glowing Orb","Heavenly Stone"],["Sacred Globe","Crystalline Globe","Eldritch Orb"],["Smoked Sphere","Cloudy Sphere","Demon Heart"],["Clasped Orb","Sparkling Ball","Vortex Orb"],["Jared's Stone","Swirling Crystal","Dimensional Shard"]];
+  const BASE_STEP = new Map();
+  for (const row of BASE_LADDERS) row.forEach((n, i) => { if (!BASE_STEP.has(n) || i < 2) BASE_STEP.set(n, { row, i }); });
   const CUBE_UP = {
-    armor: { n: ["Tal", "Shael", "Perfect Diamond"], x: ["Ko", "Lem", "Perfect Diamond"] },
-    weapon: { n: ["Ral", "Sol", "Perfect Emerald"], x: ["Lum", "Pul", "Perfect Emerald"] },
+    armor: [["Tal", "Shael", "Perfect Diamond"], ["Ko", "Lem", "Perfect Diamond"]],
+    weapon: [["Ral", "Sol", "Perfect Emerald"], ["Lum", "Pul", "Perfect Emerald"]],
   };
-  // { to: "Exceptional"|"Elite", recipe: [rune, rune, gem] } or null.
+  // { to: "Exceptional"|"Elite", into: next base name, recipe: [rune, rune, gem], kind } or null.
   function cubeUpgrade(it) {
     if (!it || !it.base || !(it.type === "unique" || it.type === "set")) return null;
-    const tier = ITEM_BASES[it.base]?.tier || MINOR_TIER.get(it.base);
-    if (tier !== "n" && tier !== "x") return null;
+    const step = BASE_STEP.get(it.base);
+    if (!step || step.i > 1) return null;
+    const into = step.row[step.i + 1];
+    if (!into || into === it.base) return null;
     const kind = WEAPON_BASES[it.base] ? "weapon" : "armor";
-    return { to: tier === "n" ? "Exceptional" : "Elite", recipe: CUBE_UP[kind][tier], kind };
+    return { to: step.i === 0 ? "Exceptional" : "Elite", into, recipe: CUBE_UP[kind][step.i], kind };
   }
-  const upgradeTag = (it) => {
+  const upgradeTag = (it) => cubeUpgrade(it) ? `<span class="upg-tag">Upgradeable</span>` : "";
+  const upgradeLine = (it) => {
     const u = cubeUpgrade(it);
-    if (!u) return "";
-    const how = `${u.recipe.join(" + ")} + this ${u.kind} → ${u.to.toLowerCase()} version (same stats, better base)`;
-    return `<button type="button" class="upg-tag" title="${esc(how)}" data-upg="${esc(how)}">Upgradeable</button>`;
+    return u ? `<p class="upg-how">⬆ Cube to <b>${esc(u.into)}</b> (${u.to.toLowerCase()}): ${esc(u.recipe.join(" + "))} + this ${u.kind}. Same stats, better base.</p>` : "";
   };
   const itemIcon = (it) => `<span class="item-ico n-${it.type}" aria-hidden="true">${ItemIcons.svg(it)}</span>`;
 
@@ -1472,6 +1462,7 @@
           ${it.runes ? `<div class="tip-runes">'${esc(it.runes.replace(/ /g, ""))}'</div>` : ""}
         </div>
       </div>
+      ${upgradeLine(it)}
       ${typical.length ? `<div class="tip-h">Typical stats</div><ul class="tip-stats">${typical.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
       ${mine.length ? `<hr class="tip-divider" ${typical.length ? "" : "hidden"}><div class="tip-h">Actual stats</div><ul class="tip-stats mine">${mine.map((l) => /\(check\)$/.test(l) ? `<li class="check-line" title="Not read from the photo — tap Edit stats to enter your roll">${esc(l.replace(/\s*\(check\)$/, ""))}<span class="chk">check</span></li>` : `<li>${esc(l)}</li>`).join("")}</ul>` : ""}
       <div class="tip-actions">
@@ -1482,19 +1473,6 @@
       <textarea class="note" rows="4" hidden placeholder="One stat per line, e.g. +35% Faster Cast Rate">${esc(mine.join("\n"))}</textarea>
     </div>`;
   }
-
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest(".upg-tag");
-    if (!b) return;
-    e.preventDefault(); e.stopPropagation();
-    // Show the recipe right under the label (tap again to hide).
-    const tip = b.closest(".tip"); if (!tip) return;
-    let p = tip.querySelector(".upg-how");
-    if (p) { p.remove(); return; }
-    p = document.createElement("p"); p.className = "notes upg-how";
-    p.textContent = `Horadric Cube: ${b.dataset.upg}.`;
-    tip.querySelector(".tip-top").after(p);
-  }, true);
 
   // Read actual stats for one item from a photo (the photo isn't kept).
   async function scanInto(en) {
@@ -3229,6 +3207,9 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.14": [
+      "Upgradeable items now show what they cube into and the recipe right under the name, e.g. \"Cube to Hellforge Plate (elite): Ko + Lem + Perfect Diamond\".",
+    ],
     "1.7.13": [
       "Perfect Roll is now completely free: the tip jar has been removed, and the app no longer uses Google Play purchases.",
     ],
