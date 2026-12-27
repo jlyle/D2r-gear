@@ -535,3 +535,9 @@ button.rw-name-btn { background: none; border: 0; padding: 0; font: inherit; cur
   .tab { padding: 9px 4px; text-align: center; white-space: normal; line-height: 1.2; border-color: var(--line); }
   .tab[aria-selected=true] { border-color: var(--accent); }
 }
+
+/* "Upgradeable" under an item's picture: a cube tier upgrade exists */
+.ico-col { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.upg-tag { all: unset; cursor: pointer; font-size: 10px; font-weight: 700; letter-spacing: .03em; color: #39ff14; text-shadow: 0 0 6px rgba(57,255,20,.6); line-height: 1; padding: 2px 0; }
+.upg-tag:focus-visible { outline: 1px solid #39ff14; outline-offset: 2px; border-radius: 3px; }
+.upg-how { margin: 6px 0 0; color: #b9ffad; }

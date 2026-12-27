@@ -1378,6 +1378,41 @@
   const noteLines = (s) => String(s || "").split(/\n|\s·\s/).map((x) => x.trim()).filter(Boolean);
 
   // Original line icons per item class (icons.js), tinted by item rarity.
+  // Horadric Cube tier upgrades: a unique or set item on a normal or exceptional base can be
+  // cubed up a tier (same item, better base). Gloves, belts and boots aren't in ITEM_BASES
+  // (they can't take sockets), so their tiers are listed here.
+  const MINOR_TIERS = [
+    ["Leather Gloves", "Demonhide Gloves", "Bramble Mitts"], ["Heavy Gloves", "Sharkskin Gloves", "Vampirebone Gloves"],
+    ["Chain Gloves", "Heavy Bracers", "Vambraces"], ["Light Gauntlets", "Battle Gauntlets", "Crusader Gauntlets"],
+    ["Gauntlets", "War Gauntlets", "Ogre Gauntlets"],
+    ["Sash", "Demonhide Sash", "Spiderweb Sash"], ["Light Belt", "Sharkskin Belt", "Vampirefang Belt"],
+    ["Belt", "Mesh Belt", "Mithril Coil"], ["Heavy Belt", "Battle Belt", "Troll Belt"], ["Plated Belt", "War Belt", "Colossus Girdle"],
+    ["Boots", "Demonhide Boots", "Wyrmhide Boots"], ["Heavy Boots", "Sharkskin Boots", "Scarabshell Boots"],
+    ["Chain Boots", "Mesh Boots", "Boneweave Boots"], ["Light Plated Boots", "Battle Boots", "Mirrored Boots"],
+    ["Greaves", "War Boots", "Myrmidon Greaves"],
+  ];
+  const MINOR_TIER = new Map(MINOR_TIERS.flatMap((row) => row.map((n, i) => [n, "nxe"[i]])));
+  // Throwing weapons can't take sockets either.
+  for (const [n, t] of Object.entries({ Francisca: "x", "Battle Dart": "x", "Balrog Spear": "x", "Ghost Glaive": "x", "Ceremonial Javelin": "x",
+    "Flying Axe": "e", "Winged Knife": "e", "Winged Axe": "e", "Winged Harpoon": "e", "Matriarchal Javelin": "e" })) MINOR_TIER.set(n, t);
+  const CUBE_UP = {
+    armor: { n: ["Tal", "Shael", "Perfect Diamond"], x: ["Ko", "Lem", "Perfect Diamond"] },
+    weapon: { n: ["Ral", "Sol", "Perfect Emerald"], x: ["Lum", "Pul", "Perfect Emerald"] },
+  };
+  // { to: "Exceptional"|"Elite", recipe: [rune, rune, gem] } or null.
+  function cubeUpgrade(it) {
+    if (!it || !it.base || !(it.type === "unique" || it.type === "set")) return null;
+    const tier = ITEM_BASES[it.base]?.tier || MINOR_TIER.get(it.base);
+    if (tier !== "n" && tier !== "x") return null;
+    const kind = WEAPON_BASES[it.base] ? "weapon" : "armor";
+    return { to: tier === "n" ? "Exceptional" : "Elite", recipe: CUBE_UP[kind][tier], kind };
+  }
+  const upgradeTag = (it) => {
+    const u = cubeUpgrade(it);
+    if (!u) return "";
+    const how = `${u.recipe.join(" + ")} + this ${u.kind} → ${u.to.toLowerCase()} version (same stats, better base)`;
+    return `<button type="button" class="upg-tag" title="${esc(how)}" data-upg="${esc(how)}">Upgradeable</button>`;
+  };
   const itemIcon = (it) => `<span class="item-ico n-${it.type}" aria-hidden="true">${ItemIcons.svg(it)}</span>`;
 
   // ---------- item search ----------
@@ -1430,7 +1465,7 @@
     const sub = [it.custom ? "Custom" : "", TYPE_LABEL[it.type], it.base || (it.custom ? SLOT_NAME[it.slot] : ""), it.set ? `${it.set} set` : "", it.req ? `lvl ${it.req}` : "", it.cls ? `${it.cls} only` : ""].filter(Boolean).join(" · ");
     return `<div class="tip" data-entry="${opts.noteKey || ""}">
       <div class="tip-top">
-        ${itemIcon(it)}
+        <div class="ico-col">${itemIcon(it)}${upgradeTag(it)}</div>
         <div class="tip-head">
           <div class="tip-name n-${it.type}">${esc(it.name)}</div>
           <div class="tip-sub">${esc(sub)}</div>
@@ -1447,6 +1482,19 @@
       <textarea class="note" rows="4" hidden placeholder="One stat per line, e.g. +35% Faster Cast Rate">${esc(mine.join("\n"))}</textarea>
     </div>`;
   }
+
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".upg-tag");
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    // Show the recipe right under the label (tap again to hide).
+    const tip = b.closest(".tip"); if (!tip) return;
+    let p = tip.querySelector(".upg-how");
+    if (p) { p.remove(); return; }
+    p = document.createElement("p"); p.className = "notes upg-how";
+    p.textContent = `Horadric Cube: ${b.dataset.upg}.`;
+    tip.querySelector(".tip-top").after(p);
+  }, true);
 
   // Read actual stats for one item from a photo (the photo isn't kept).
   async function scanInto(en) {
@@ -3181,6 +3229,9 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.12": [
+      "Gear, merc and stash items show <b>Upgradeable</b> in green under their picture when a unique or set item can be cubed to its exceptional or elite version. Tap it for the runes and gem.",
+    ],
     "1.7.11": [
       "<b>Runs</b>: Worldstone Shards can now be logged as drops, from the list or from a photo.",
     ],
