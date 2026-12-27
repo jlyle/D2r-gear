@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Perfect Roll changelog</title>
+  <style>
+    body { margin: 0 auto; max-width: 72ch; padding: 2rem clamp(1rem, 4vw, 3rem); font: 1rem/1.6 system-ui, sans-serif; color: #20282c; background: #fff; }
+    h1, h2, h3 { line-height: 1.25; }
+    h2 { margin-top: 2.5rem; padding-bottom: .4rem; border-bottom: 1px solid #cdd7d9; }
+    h3 { text-align: center; margin: 1.6rem 0 .6rem; color: #295d68; }
+    p { margin: .6rem 0 1rem; }
+    a { color: #205865; }
+    @media print { nav { display: none; } h2, h3 { break-after: avoid; } }
+  </style>
+</head>
+<body>
+<nav aria-label="Back to app"><a href="./">← Perfect Roll</a></nav>
+<main>
+<h1 id="perfect-roll-changelog">Perfect Roll changelog</h1>
+<p><strong>Gear Ledger beginnings through v1.7.12 · December 27, 2026</strong></p>
+<p>Perfect Roll has two release histories. The web app is at <strong>v1.7.12</strong>. The latest version verified in the Android repository is <strong>v1.7.7</strong>. The entries below follow the shared app history and identify Android-specific changes. Early development predates the first explicit version number found. <a href="https://github.com/jlyle/D2r-gear/commits">Web app history</a> · <a href="https://github.com/jlyle/gear-ledger-android/commits">Android app history</a></p>
+<h2 id="original-app-and-first-numbered-releases">Original app and first numbered releases</h2>
+<h3 id="original-app-gear-ledger-perfect-roll">Original app · Gear Ledger → Perfect Roll</h3>
+<p>The gear tracker gained an Android app that bundled a copy of the website. It added backup sharing, browser handling for external links, an optional tip jar, and automated test builds. The rename to <strong>Perfect Roll</strong> introduced the die icon, splash screen, and store artwork. Early updates fixed camera access, bundled the illustrated help guide, and let players install test updates over an existing copy.</p>
+<h3 id="early-gear-tracking-updates-version-unrecorded">Early gear-tracking updates · Version unrecorded</h3>
+<p>The stash began stacking runes, gems, and miscellaneous items by quantity. Runewords showed how many copies the player could make. <strong>Gems &amp; Cube</strong> tracked gem grades, available rune upgrades, missing ingredients, and gem upgrades.</p>
+<h3 id="v1.1.0">v1.1.0</h3>
+<p>Added <strong>Terror Zones</strong> with an on-device single-player schedule and an online lookup. Zone ratings accounted for the character’s build, Sunder Charms, and a mercenary’s Infinity. Updated the Android store listing and privacy information for the online lookup.</p>
+<h3 id="v1.1.1">v1.1.1</h3>
+<p>Added a quantity field when adding stash items. Players could type a stack size directly or adjust it with the plus and minus controls.</p>
+<h2 id="android-backups-and-account-management">Android backups and account management</h2>
+<h3 id="v1.2.0">v1.2.0</h3>
+<p>Android backup export opened the system <strong>Save to</strong> window so players could choose a destination.</p>
+<h3 id="v1.2.1">v1.2.1</h3>
+<p>Backup import opened Android’s full file picker, giving players access to Downloads and Google Drive.</p>
+<h3 id="v1.2.2">v1.2.2</h3>
+<p>Fixed imports when Android returned a selected file. Players could also open or share a .json backup directly into Perfect Roll.</p>
+<h3 id="v1.2.3">v1.2.3</h3>
+<p>The Save and Open windows started in Downloads. Export displayed the saved filename, and the app more reliably recognized its import buttons.</p>
+<h3 id="v1.2.4">v1.2.4</h3>
+<p>Backups saved directly to Downloads. The app confirmed the filename on success and displayed an error when saving failed.</p>
+<h3 id="v1.2.5">v1.2.5</h3>
+<p>The Android app took over the backup button directly, confirmed saves to Downloads, and displayed the app version in the menu.</p>
+<h3 id="v1.2.6">v1.2.6</h3>
+<p>Displayed the version next to the app name and reported when Android-specific features failed to start.</p>
+<h3 id="v1.2.7">v1.2.7</h3>
+<p>Fixed the startup failure that prevented Android-specific features from loading.</p>
+<h3 id="v1.2.8">v1.2.8</h3>
+<p>Added account deletion from the sign-in screen and offered to replace an existing account when importing a backup with the same name.</p>
+<h3 id="v1.2.9">v1.2.9</h3>
+<p>Extended backup replacement to the account that was currently unlocked.</p>
+<h3 id="v1.3.0">v1.3.0</h3>
+<p>Changed the restore workflow. To restore a backup under an existing account name, the player first deleted the old account and then imported the backup.</p>
+<h3 id="v1.3.1">v1.3.1</h3>
+<p>Android test APKs and production Play bundles gained versioned filenames so testers could identify the build they had downloaded.</p>
+<h3 id="v1.3.2">v1.3.2</h3>
+<p>Removed the Terror Zones tab, online lookup, zone data, and saved zone settings. Updated the Android listing and privacy policy accordingly.</p>
+<h3 id="v1.3.3">v1.3.3</h3>
+<p>Added a <strong>Location</strong> field to stash items for a mule name or other storage location. Stash search included that field, and upgrade recommendations showed where to find the suggested item.</p>
+<h3 id="v1.3.4">v1.3.4</h3>
+<p>The Location picker showed the five most recently used locations and narrowed the list as the player typed. This also fixed unreliable suggestions on Android.</p>
+<h2 id="gear-planning-sockets-and-character-modes">Gear planning, sockets, and character modes</h2>
+<h3 id="v1.4.0">v1.4.0</h3>
+<p>Added a <strong>Runeword Planner</strong> and <strong>Rune Upgrade Checker</strong>. Players could choose a runeword or target rune and see their holdings, cube steps, required gems, and shortfall. The Upgrades tab summarized gear stats and resistances after difficulty and Anya bonuses. Mercenary tracking gained act, type, level, equipment restrictions, and stats. Breakpoint calculations used equipped gear for faster hit recovery, faster cast rate, and normal-attack speed where supported.</p>
+<h3 id="v1.4.1">v1.4.1</h3>
+<p>Backup filenames gained the app version alongside the account name and date.</p>
+<h3 id="v1.4.2">v1.4.2</h3>
+<p>Added a <strong>Bases</strong> section to the stash. Players could record socket count and ethereal status, see which runewords fit a base, and check a planned runeword against the game’s base-item restrictions.</p>
+<h3 id="v1.4.3">v1.4.3</h3>
+<p>Added socket fillers for equipped character and mercenary weapons, helms, armor, and shields. Runes, gems, and jewels contributed to stats, resistances, and breakpoints. Bonuses depended on the equipment slot, and tooltip-entered totals had a safeguard against counting fillers twice.</p>
+<h3 id="v1.4.4">v1.4.4</h3>
+<p>Added a public closed-test checklist that remembered completed steps on the tester’s device. The Android package name changed to com.tocfm.perfect_roll to match the Play Console listing.</p>
+<h3 id="v1.4.5">v1.4.5</h3>
+<p>Split shared stashes by Softcore, Hardcore, Softcore Ladder, and Hardcore Ladder. Upgrade suggestions drew from the character’s own mode. Players could move items between mode stashes, and existing inventories migrated to the mode used by the most characters.</p>
+<h3 id="v1.5.0">v1.5.0</h3>
+<p>Added five leveling builds per class, each with a skill order and gear suggestions for levels 1–30, 30–60, and 60+. Added separate online character limits and offline modes. Android backups gained a dedicated Downloads/perfect-roll-backup folder. A development build briefly introduced personal stashes and slot limits, then removed them before v1.5.0.</p>
+<h2 id="farming-runs-drops-and-crafting">Farming runs, drops, and crafting</h2>
+<h3 id="v1.6.0">v1.6.0</h3>
+<p>Introduced the <strong>Runs</strong> tab for timed farming. It tracked runs by character and run type, recorded Magic Find, grouped sessions, and showed average, fastest, slowest, and total times. Players could search run history, record drops, send finds to the stash, discard a run, or clear history by run type. Drop choices included unique and set gear, essences, Uber keys, and Colossal Ancients statues. The run controls gained a one-thumb layout and a keep-screen-on option. Runeword readiness also began requiring a compatible base in the stash.</p>
+<h3 id="v1.7.0">v1.7.0</h3>
+<p>Expanded Runs with pause, notes and tags, gear-derived Magic Find, luck statistics, forgotten-run protection, undo, session sharing, and CSV export. Players could photograph a drop’s tooltip and send it to the stash with its scanned stats. Traderie links respected Ladder and Hardcore settings. Drop exports included run numbers, and drops per hour appeared after ten minutes of recorded time.</p>
+<h3 id="v1.7.0-gear-and-stash-changes">v1.7.0 · Gear and stash changes</h3>
+<p>Added an <strong>off-hand weapon-swap slot</strong> for recommendations and dual-wield setups. Swap gear stayed out of active stat totals. The stash gained newest-first sorting, dates added, and a <strong>By type</strong> view. Tapping a runeword opened its details. Tapping a rune showed which runewords used it. Rune cards showed cube recipes and stash counts. <strong>Gems &amp; Cube</strong> added Blood, Caster, Hit Power, and Safety crafting recipes with ingredient availability.</p>
+<h3 id="v1.7.0-backups-and-navigation">v1.7.0 · Backups and navigation</h3>
+<p>Added backup reminders, Android backup handling for Downloads or Google Drive, a system Save window for CSV exports, and a ladder-season-end move option. Phone tabs wrapped into a three-column layout. Added a <strong>What’s new</strong> dialog and GitHub feedback access.</p>
+<h3 id="v1.7.1">v1.7.1</h3>
+<p>Fixed CSV export and the backup-reminder banner’s Save action in the Android app.</p>
+<h3 id="v1.7.2">v1.7.2</h3>
+<p>Photo scans started loading the text reader as soon as the player tapped Scan. Each photo was decoded once, reducing scan startup work.</p>
+<h2 id="photo-recognition-and-new-drop-types">Photo recognition and new drop types</h2>
+<h3 id="v1.7.3">v1.7.3</h3>
+<p>Ran both photo-reading passes in parallel and displayed elapsed scan time. The website also moved its version number next to the title.</p>
+<h3 id="v1.7.4">v1.7.4</h3>
+<p>Scans read the item tooltip first, reducing interference from surrounding inventory text. The scanner used the whole photo as a fallback.</p>
+<h3 id="v1.7.5">v1.7.5</h3>
+<p>Scan details showed which part of the photo the reader used, making an incorrect item match easier to diagnose.</p>
+<h3 id="v1.7.6">v1.7.6</h3>
+<p>Improved item-name matching and added a scan timing breakdown. Follow-up changes displayed the browser engine version in scan details, updated the tester checklist, and consolidated the Android release build into one command.</p>
+<h3 id="v1.7.7">v1.7.7</h3>
+<p>Fixed runeword photo identification. When a tooltip contained both a runeword name and its base item, the scanner preferred the <strong>runeword</strong>. This is the latest version verified in the Android repository.</p>
+<h3 id="v1.7.8">v1.7.8</h3>
+<p>Improved recognition of photographed item tooltips affected by screen glare.</p>
+<h3 id="v1.7.9">v1.7.9</h3>
+<p>Added <strong>runes and base items</strong> as farming-run drops. Players could record a useful runeword base or a rune alongside unique and set finds.</p>
+<h3 id="v1.7.10">v1.7.10</h3>
+<p>Added <strong>gems</strong> as farming-run drops.</p>
+<h3 id="v1.7.11">v1.7.11</h3>
+<p>Added <strong>Worldstone Shards</strong> as farming-run drops.</p>
+<h3 id="v1.7.12">v1.7.12</h3>
+<p>Added an <strong>Upgradeable</strong> label to gear that can advance to the next base tier through a Horadric Cube recipe. This is the latest version verified in the web app repository. <a href="https://github.com/jlyle/D2r-gear/commit/3f20362a5bf535edb9e0d705b9d67a0f10989c45">Release commit</a></p>
+</main>
+</body>
+</html>
