@@ -541,3 +541,5 @@ button.rw-name-btn { background: none; border: 0; padding: 0; font: inherit; cur
 .upg-tag { all: unset; cursor: pointer; font-size: 10px; font-weight: 700; letter-spacing: .03em; color: #39ff14; text-shadow: 0 0 6px rgba(57,255,20,.6); line-height: 1; padding: 2px 0; }
 .upg-tag:focus-visible { outline: 1px solid #39ff14; outline-offset: 2px; border-radius: 3px; }
 .upg-how { margin: 6px 0 0; color: #b9ffad; }
+.foot-link { display: inline-block; margin-top: 12px; padding: 10px 16px; font-size: 15px; font-weight: 600; color: var(--accent); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+.foot-link:hover, .foot-link:focus-visible { border-color: var(--accent); }
