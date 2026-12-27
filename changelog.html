@@ -4,18 +4,37 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Perfect Roll changelog</title>
+  <meta name="theme-color" content="#0f0d0b">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    body { margin: 0 auto; max-width: 72ch; padding: 2rem clamp(1rem, 4vw, 3rem); font: 1rem/1.6 system-ui, sans-serif; color: #20282c; background: #fff; }
-    h1, h2, h3 { line-height: 1.25; }
-    h2 { margin-top: 2.5rem; padding-bottom: .4rem; border-bottom: 1px solid #cdd7d9; }
-    h3 { text-align: center; margin: 1.6rem 0 .6rem; color: #295d68; }
-    p { margin: .6rem 0 1rem; }
-    a { color: #205865; }
-    @media print { nav { display: none; } h2, h3 { break-after: avoid; } }
+    /* Same palette and fonts as the app (styles.css). */
+    :root { --bg: #0f0d0b; --panel: #1a1714; --line: #3a322a; --text: #e8e0d4; --muted: #9a8f80; --accent: #c8a252; --accent-ink: #1a1408; --radius: 10px; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text); }
+    body { font: 15px/1.6 Inter, system-ui, sans-serif; }
+    .top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; background: rgba(15,13,11,.94); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+    .top a.brand { font-family: Cinzel, Georgia, serif; font-size: 20px; font-weight: 700; color: var(--accent); text-decoration: none; letter-spacing: .02em; }
+    .top span { color: var(--muted); font-size: 13px; }
+    main { max-width: 760px; margin: 0 auto; padding: 20px 16px 8px; }
+    h1, h2, h3 { font-family: Cinzel, Georgia, serif; letter-spacing: .02em; line-height: 1.25; }
+    h1 { font-size: 24px; color: var(--accent); margin: 8px 0 4px; }
+    h1 + p { color: var(--muted); margin-top: 0; }
+    h2 { font-size: 18px; margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--text); }
+    h3 { font-size: 15px; margin: 0 0 6px; color: var(--accent); }
+    h3 + p { background: var(--panel); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); padding: 0 14px 12px; margin: -6px 0 12px; }
+    h3 { background: var(--panel); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; padding: 12px 14px 6px; margin-top: 12px; }
+    p { margin: .5rem 0 1rem; }
+    strong { color: #f3ead9; }
+    a { color: var(--accent); }
+    .back { text-align: center; padding: 20px 16px 48px; }
+    .back a { display: inline-block; padding: 12px 20px; font-weight: 600; font-size: 15px; color: var(--accent-ink); background: var(--accent); border-radius: 8px; text-decoration: none; }
+    @media print { .top, .back { display: none; } body { background: #fff; color: #000; } h3, h3 + p { background: none; } }
   </style>
 </head>
 <body>
-<nav aria-label="Back to app"><a href="./">← Perfect Roll</a></nav>
+<header class="top"><a class="brand" href="./">Perfect Roll</a><span>Changelog</span></header>
 <main>
 <h1 id="perfect-roll-changelog">Perfect Roll changelog</h1>
 <p><strong>Gear Ledger beginnings through v1.7.12 · December 27, 2026</strong></p>
@@ -110,5 +129,6 @@
 <h3 id="v1.7.12">v1.7.12</h3>
 <p>Added an <strong>Upgradeable</strong> label to gear that can advance to the next base tier through a Horadric Cube recipe. This is the latest version verified in the web app repository. <a href="https://github.com/jlyle/D2r-gear/commit/3f20362a5bf535edb9e0d705b9d67a0f10989c45">Release commit</a></p>
 </main>
+<nav class="back" aria-label="Back to the app"><a href="./">← Back to Perfect Roll</a></nav>
 </body>
 </html>
