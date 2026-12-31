@@ -31,6 +31,20 @@
     const fam = typeFamily(b.type);
     return (RW_FIT.get(rwKey(rwName)) || []).some((r) => r.n === Number(sockets) && r.it.some((t) => fam.has(t)) && !r.ex.some((t) => fam.has(t)));
   }
+  // Item types a runeword base can be, for "Runewords by gear" (game type codes).
+  const RW_GEAR_TYPES = [
+    ["tors", "Body armor"], ["helm", "Helm"], ["circ", "Circlet"], ["phlm", "Barbarian helm"], ["pelt", "Druid pelt"],
+    ["shie", "Shield"], ["ashd", "Paladin shield"], ["head", "Necromancer head"], ["grim", "Warlock grimoire"],
+    ["swor", "Sword"], ["axe", "Axe"], ["mace", "Mace"], ["club", "Club"], ["hamm", "Hammer"], ["scep", "Scepter"],
+    ["knif", "Dagger"], ["spea", "Spear"], ["pole", "Polearm"], ["staf", "Staff"], ["wand", "Wand"], ["orb", "Sorceress orb"],
+    ["h2h", "Claw"], ["bow", "Bow"], ["xbow", "Crossbow"], ["abow", "Amazon bow"], ["aspe", "Amazon spear"],
+  ].filter(([t]) => Object.values(ITEM_BASES).some((b) => b.type === t));
+  const basesOfType = (t) => Object.entries(ITEM_BASES).filter(([, b]) => b.type === t || (t === "h2h" && b.type === "h2h2"))
+    .sort((a, z) => "nxe".indexOf(a[1].tier) - "nxe".indexOf(z[1].tier) || a[0].localeCompare(z[0]));
+  function gearFitsRw(type, base, sockets, rwName) {
+    if (base) return (ITEM_BASES[base]?.sock || 0) >= sockets && baseFitsRw(base, sockets, rwName);
+    return basesOfType(type).some(([n, b]) => b.sock >= sockets && baseFitsRw(n, sockets, rwName));
+  }
   const DUAL_WIELD = ["Barbarian", "Assassin"]; // classes that can hold a weapon in the off-hand
   const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -1777,6 +1791,7 @@
   let craftType = "Caster"; // crafting type shown on the Gems & Cube tab
   let rwRune = null;     // rune tapped on the Runewords tab: show every runeword that uses it
   let rwCubeRune = null; // rune picked in "Cube a rune" (null = Ist)
+  let rwGear = { type: "", base: "", sock: 0 }; // "Runewords by gear": item type, optional base, sockets
   function stashRunes() {
     const have = {};
     for (const e of state.stash) {
@@ -1919,6 +1934,33 @@
         ${groups || `<p class="notes">No runeword${rwFilter === "build" ? " for this build" : ""} uses ${esc(rwRune)}.</p>`}
       </div>`;
     };
+    // Runewords by gear: pick an item type (and optionally a base) and a socket count.
+    const gearCard = () => {
+      const { type, base } = rwGear;
+      const bases = type ? basesOfType(type) : [];
+      const maxSock = base ? ITEM_BASES[base]?.sock || 0 : Math.max(0, ...bases.map(([, x]) => x.sock));
+      const sock = Math.min(rwGear.sock || 0, maxSock);
+      const tierWord = { n: "Normal", x: "Exceptional", e: "Elite" };
+      const pickers = `<div class="rw-gear-pick">
+        <label class="field"><span>Gear</span><select id="rwGearType"><option value="">Pick a gear type…</option>${RW_GEAR_TYPES.map(([t, l]) => `<option value="${t}" ${t === type ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label class="field"><span>Base</span><select id="rwGearBase" ${type ? "" : "disabled"}><option value="">Any ${type ? esc(RW_GEAR_TYPES.find(([t]) => t === type)[1].toLowerCase()) : "base"}</option>${
+          ["n", "x", "e"].map((tr) => { const bs = bases.filter(([, x]) => x.tier === tr); return bs.length ? `<optgroup label="${tierWord[tr]}">${bs.map(([n, x]) => `<option value="${esc(n)}" ${n === base ? "selected" : ""}>${esc(n)} (max ${x.sock})</option>`).join("")}</optgroup>` : ""; }).join("")}</select></label>
+        <label class="field"><span>Sockets</span><select id="rwGearSock" ${type ? "" : "disabled"}><option value="0">Pick…</option>${[2, 3, 4, 5, 6].filter((n) => n <= maxSock).map((n) => `<option value="${n}" ${n === sock ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      </div>`;
+      if (!type || !sock) return `<div class="card rw-by-gear" style="margin-top:12px"><h3>Runewords by gear</h3>${pickers}<p class="notes">Pick a gear type and a socket count to see every runeword that fits. Pick a base too to narrow it to that exact item.</p></div>`;
+      const what = `${sock}-socket ${base ? esc(base) : esc(RW_GEAR_TYPES.find(([t]) => t === type)[1].toLowerCase())}`;
+      const list = all.filter((g) => gearFitsRw(type, base, sock, g.name));
+      const st = (g) => (!g.missing.length ? (g.baseQty ? 0 : 1) : g.missing.length <= 2 && g.owned >= Math.ceil(g.runes.length / 2) ? 2 : 3);
+      const groups = [["Ready to make", 0], ["Have the runes, need a base", 1], ["Almost there", 2], ["Further off", 3]].map(([label, k]) => {
+        const gs = list.filter((g) => st(g) === k).sort((x, y) => x.missing.length - y.missing.length || (inBuild.has(y.name) - inBuild.has(x.name)) || (y.req || 0) - (x.req || 0));
+        return gs.length ? `<h4 class="rw-sub">${label} (${gs.length})</h4>${gs.map(card).join("")}` : "";
+      }).join("");
+      return `<div class="card rw-by-gear" style="margin-top:12px">
+        <div class="rw-head"><h3>Runewords for a ${what} (${list.length})</h3><button type="button" class="btn small ghost" id="rwGearClear">Clear</button></div>
+        ${pickers}
+        ${groups || `<p class="notes">No runeword${rwFilter === "build" ? " for this build" : ""} fits a ${what}.</p>`}
+      </div>`;
+    };
     // Cube a rune: the Horadric Cube recipe that makes the picked rune, with what you hold.
     const cubeCard = (() => {
       const target = RUNE_ORDER.includes(rwCubeRune) && RUNE_ORDER.indexOf(rwCubeRune) > 0 ? rwCubeRune : "Ist";
@@ -1962,6 +2004,7 @@
           <button class="btn small ${rwFilter === "build" ? "" : "ghost"}" data-rwf="build" ${b ? "" : "disabled"}>${b ? `Only ${esc(b.name)}` : "No build picked"}</button>
         </div>
       </div>
+      ${gearCard()}
       ${runeCard()}
       ${cubeCard}
       ${planCard}
@@ -1988,6 +2031,10 @@
     });
     const rp = body.querySelector("#rwRunePick"); if (rp) rp.onchange = () => { rwRune = rp.value || null; render(); };
     const rc = body.querySelector("#rwRuneClear"); if (rc) rc.onclick = () => { rwRune = null; render(); };
+    const gt = body.querySelector("#rwGearType"); if (gt) gt.onchange = () => { rwGear = { type: gt.value, base: "", sock: rwGear.sock }; render(); };
+    const gb = body.querySelector("#rwGearBase"); if (gb) gb.onchange = () => { rwGear.base = gb.value; render(); };
+    const gs = body.querySelector("#rwGearSock"); if (gs) gs.onchange = () => { rwGear.sock = Number(gs.value) || 0; render(); };
+    const gc = body.querySelector("#rwGearClear"); if (gc) gc.onclick = () => { rwGear = { type: "", base: "", sock: 0 }; render(); };
     const cr = body.querySelector("#rwCubeRune"); if (cr) cr.onchange = () => { rwCubeRune = cr.value; render(); };
     body.querySelectorAll("[data-cube-rune]").forEach((b) => (b.onclick = () => { rwCubeRune = b.dataset.cubeRune; render(); body.querySelector(".rw-cube")?.scrollIntoView({ behavior: "smooth", block: "start" }); }));
     const setTarget = (name) => { if (name) c.rwTarget = name; else delete c.rwTarget; save(); render(); };
@@ -3207,6 +3254,9 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
+    "1.7.15": [
+      "<b>Runewords → Runewords by gear</b>: pick a gear type (or an exact base, like Monarch) and a socket count to see every runeword that fits it, grouped by how close you are to making each.",
+    ],
     "1.7.14": [
       "Upgradeable items now show what they cube into and the recipe right under the name, e.g. \"Cube to Hellforge Plate (elite): Ko + Lem + Perfect Diamond\".",
     ],

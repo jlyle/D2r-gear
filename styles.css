@@ -543,3 +543,5 @@ button.rw-name-btn { background: none; border: 0; padding: 0; font: inherit; cur
 .upg-how b { color: #39ff14; }
 .foot-link { display: inline-block; margin-top: 12px; padding: 10px 16px; font-size: 15px; font-weight: 600; color: var(--accent); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
 .foot-link:hover, .foot-link:focus-visible { border-color: var(--accent); }
+.rw-gear-pick { display: grid; grid-template-columns: 1fr 1fr 110px; gap: 8px; }
+@media (max-width: 640px) { .rw-gear-pick { grid-template-columns: 1fr 1fr; } .rw-gear-pick .field:first-child { grid-column: 1 / -1; } }
