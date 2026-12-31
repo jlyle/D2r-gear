@@ -545,3 +545,11 @@ button.rw-name-btn { background: none; border: 0; padding: 0; font: inherit; cur
 .foot-link:hover, .foot-link:focus-visible { border-color: var(--accent); }
 .rw-gear-pick { display: grid; grid-template-columns: 1fr 1fr 110px; gap: 8px; }
 @media (max-width: 640px) { .rw-gear-pick { grid-template-columns: 1fr 1fr; } .rw-gear-pick .field:first-child { grid-column: 1 / -1; } }
+
+/* Paladin aura guide (Skills tab) */
+.aura-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.aura-row:first-of-type { border-top: 0; }
+.aura-glow { flex: none; width: 88px; height: 48px; border-radius: 8px; background: #0c120e; }
+.aura-name { font-family: Cinzel, Georgia, serif; font-weight: 700; color: var(--accent); }
+.aura-txt .notes { margin: 2px 0 0; }
+.aura-items .link { font-size: inherit; }
