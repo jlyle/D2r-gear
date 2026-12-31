@@ -2424,82 +2424,10 @@
 
   // ---------- skill plan ----------
   const ptsMin = (p) => (p === "rest" ? 0 : Number(String(p).match(/\d+/)?.[0] || 0));
-  // ---------- Paladin aura guide ----------
-  // What each aura looks like on the ground under whoever carries it (a Paladin, a merc, or a
-  // monster), and what it does. Drawings are simple and the app's own, not game art.
-  const AURAS = [
-    ["Defensive", "Prayer", ["#4a8cff"], "swirl", "Blue swirl at the feet", "Heals you and your party a little every couple of seconds."],
-    ["Defensive", "Cleansing", ["#c9f3c4"], "sparkle", "Pale sparkles circling the body", "Shortens poison and curses on you and your party."],
-    ["Defensive", "Meditation", ["#e6eef5"], "mist", "White mist rising around the legs", "Faster mana regeneration for the party."],
-    ["Defensive", "Defiance", ["#3f7dff"], "segments", "Blue ring in segments, like shields", "More defense for the party."],
-    ["Defensive", "Vigor", ["#ff9a2a"], "dots", "Ring of orange dots", "Faster walk and run speed, more stamina."],
-    ["Defensive", "Redemption", ["#ff3b30"], "swirl", "Red streaks swirling outward", "Turns nearby corpses into life and mana for you."],
-    ["Defensive", "Resist Fire", ["#ffb21f"], "ring", "Orange-gold flame ring", "Raises fire resistance for the party."],
-    ["Defensive", "Resist Cold", ["#2f6bff"], "ring", "Solid blue ring", "Raises cold resistance for the party."],
-    ["Defensive", "Resist Lightning", ["#f2f2f2"], "ring", "Bright white ring", "Raises lightning resistance for the party."],
-    ["Defensive", "Salvation", ["#ff4b3a", "#3f7dff", "#ffd23f"], "multi", "Many-colored ring (red, blue, gold)", "Raises fire, cold and lightning resistance together."],
-    ["Offensive", "Might", ["#ffd23f"], "rays", "Short yellow rays under the feet", "More damage for the party."],
-    ["Offensive", "Blessed Aim", ["#ff6a2a"], "dashes", "Orange-red dashes in a circle", "Higher attack rating for the party."],
-    ["Offensive", "Concentration", ["#8fd6c0"], "swirl", "Pale teal swirl", "More damage, and attacks can't be interrupted."],
-    ["Offensive", "Fanaticism", ["#ff6a00"], "fire", "Bright orange fiery ring", "Faster attacks, more damage and attack rating."],
-    ["Offensive", "Holy Fire", ["#ffcf2a"], "rays", "Yellow flame spikes all around", "Burns nearby enemies with fire damage."],
-    ["Offensive", "Holy Freeze", ["#9fc4ff"], "shards", "Pale blue icy shards", "Cold damage to nearby enemies, and slows them."],
-    ["Offensive", "Holy Shock", ["#dfe8ff"], "sparks", "White-blue electric sparks", "Lightning damage to nearby enemies."],
-    ["Offensive", "Thorns", ["#ffd23f"], "spikes", "Long yellow thorny spikes", "Melee attackers take back part of their damage."],
-    ["Offensive", "Sanctuary", ["#ffffff"], "star", "White star-burst", "Extra damage to undead, knocks them back."],
-    ["Offensive", "Conviction", ["#35e05a"], "ring", "Green ring", "Lowers nearby enemies' defense and resistances."],
-  ];
-  // Items in the catalog that give each aura ("Level N <Aura> Aura When Equipped").
-  const AURA_ITEMS = (() => {
-    const m = new Map();
-    for (const it of ITEMS) for (const x of String(it.stats || "").matchAll(/Level\s+\S+\s+([A-Z][A-Za-z ]+?)\s+Aura When Equipped/gi)) {
-      const k = x[1].trim(), n = it.name.replace(/ \((sword|shield|helm|weapon|armor)\)$/, "");
-      if (!m.has(k)) m.set(k, []);
-      if (!m.get(k).includes(n)) m.get(k).push(n);
-    }
-    return m;
-  })();
-  function auraGlow(cols, kind) {
-    const c = cols[0], E = (rx, ry, extra = "") => `<ellipse cx="40" cy="30" rx="${rx}" ry="${ry}" ${extra}/>`;
-    const around = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * Math.PI * 2)).join("");
-    const pt = (a, r = 1) => [40 + Math.cos(a) * 30 * r, 30 + Math.sin(a) * 10 * r];
-    let g = "";
-    if (kind === "ring") g = E(30, 10, `fill="none" stroke="${c}" stroke-width="3"`);
-    else if (kind === "segments") g = E(30, 10, `fill="none" stroke="${c}" stroke-width="4" stroke-dasharray="14 5"`);
-    else if (kind === "dashes") g = E(30, 10, `fill="none" stroke="${c}" stroke-width="3" stroke-dasharray="6 6"`);
-    else if (kind === "multi") g = cols.map((k, i) => E(30 - i * 5, 10 - i * 1.6, `fill="none" stroke="${k}" stroke-width="2.4" stroke-dasharray="9 4"`)).join("");
-    else if (kind === "dots") g = around(10, (a) => { const [x, y] = pt(a); return `<circle cx="${x}" cy="${y}" r="2.6" fill="${c}"/>`; });
-    else if (kind === "sparkle") g = around(9, (a) => { const [x, y] = pt(a, 0.6 + (Math.sin(a * 3) + 1) * 0.25); return `<circle cx="${x}" cy="${y - 8}" r="1.6" fill="${c}"/>`; });
-    else if (kind === "mist") g = `${E(30, 11, `fill="${c}" opacity=".35" filter="url(#aublur)"`)}${E(18, 7, `fill="${c}" opacity=".5" filter="url(#aublur)"`)}`;
-    else if (kind === "swirl") g = `${E(28, 9, `fill="none" stroke="${c}" stroke-width="3" stroke-dasharray="22 10"`)}${E(16, 5, `fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="12 8" opacity=".8"`)}`;
-    else if (kind === "fire") g = `${E(28, 9, `fill="none" stroke="${c}" stroke-width="6" opacity=".55" filter="url(#aublur)"`)}${E(28, 9, `fill="none" stroke="#ffd27a" stroke-width="2"`)}`;
-    else if (kind === "rays" || kind === "spikes" || kind === "star") {
-      const n = kind === "star" ? 8 : kind === "spikes" ? 10 : 14, r0 = kind === "star" ? 0.1 : 0.45, r1 = kind === "spikes" ? 1.15 : 1;
-      g = around(n, (a) => { const [x0, y0] = pt(a, r0), [x1, y1] = pt(a, r1); return `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${c}" stroke-width="${kind === "star" ? 2.4 : 2}" stroke-linecap="round"/>`; });
-    } else if (kind === "shards") g = around(9, (a) => { const [x, y] = pt(a, 0.85); return `<path d="M${x} ${y - 7} l3 7 -3 3 -3 -3z" fill="${c}"/>`; });
-    else if (kind === "sparks") g = around(7, (a) => { const [x, y] = pt(a, 0.75); return `<path d="M${x} ${y - 9} l-3 5 h4 l-3 5" fill="none" stroke="${c}" stroke-width="1.6"/>`; });
-    return `<svg class="aura-glow" viewBox="0 0 80 44" aria-hidden="true"><defs><filter id="aublur"><feGaussianBlur stdDeviation="2.2"/></filter></defs>
-      <ellipse cx="40" cy="30" rx="34" ry="12" fill="#13241a"/>${g}<rect x="37" y="6" width="6" height="22" rx="3" fill="#6b5a48"/><circle cx="40" cy="6" r="4" fill="#6b5a48"/></svg>`;
-  }
-  function auraGuideHTML() {
-    const group = (gname) => AURAS.filter((a) => a[0] === gname).map(([, name, cols, kind, look, does]) => {
-      const items = AURA_ITEMS.get(name) || [];
-      return `<div class="aura-row">${auraGlow(cols, kind)}<div class="aura-txt"><div class="aura-name">${esc(name)}</div>
-        <div class="notes"><b>Looks like:</b> ${esc(look)}</div><div class="notes">${esc(does)}</div>
-        ${items.length ? `<div class="notes aura-items">From: ${items.map((n) => byName.get(n)?.type === "runeword" || RW_FIT.has(rwKey(n)) ? `<button type="button" class="link" data-rw-info="${esc(n)}">${esc(n)}</button>` : esc(n)).join(", ")}</div>` : ""}</div></div>`;
-    }).join("");
-    return `<div class="card aura-guide" style="margin-top:12px">
-      <h3>Paladin aura guide</h3>
-      <p class="notes">Spot an aura by the glow on the ground under a Paladin, a merc or a monster. Items listed under each aura give it when equipped; tap a runeword for its details.</p>
-      <details class="run-more" open><summary>Defensive auras</summary>${group("Defensive")}</details>
-      <details class="run-more"><summary>Offensive auras</summary>${group("Offensive")}</details>
-    </div>`;
-  }
-
   function renderSkills(body, c) {
     const b = buildOf(c);
     const plan = b && SKILL_PLANS[b.id];
-    if (!plan) { body.innerHTML = `<div class="card"><p class="notes">No skill plan for this build yet.</p></div>${auraGuideHTML()}`; return; }
+    if (!plan) { body.innerHTML = `<div class="card"><p class="notes">No skill plan for this build yet.</p></div>`; return; }
     const lvl = Number(c.level) || 1;
     const quest = lvl >= 75 ? 12 : lvl >= 40 ? 8 : lvl >= 8 ? 4 : 0; // Den of Evil, Radament, Izual ×3 difficulties (rough)
     const have = Math.max(0, lvl - 1) + quest;
@@ -2530,8 +2458,7 @@
           <dt>Vitality</dt><dd>${esc(st.vit)}</dd>
           <dt>Energy</dt><dd>${esc(st.enr)}</dd>
         </dl>
-      </div>
-      ${auraGuideHTML()}`;
+      </div>`;
   }
 
 
@@ -3327,9 +3254,6 @@
   };
   // What's new: shown once per version after unlocking; reopen from the ⋯ menu.
   const WHATS_NEW = {
-    "1.7.16": [
-      "<b>Skills → Paladin aura guide</b>: all 20 auras, what each one's glow looks like on the ground, what it does, and which runewords and items give it.",
-    ],
     "1.7.15": [
       "<b>Runewords → Runewords by gear</b>: pick a gear type (or an exact base, like Monarch) and a socket count to see every runeword that fits it, grouped by how close you are to making each.",
     ],
